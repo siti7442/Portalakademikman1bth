@@ -1,0 +1,2739 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduPortal Terpadu - Sistem Akademik, Tahfidz & Wali Kelas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- SheetJS (XLSX) untuk fitur Ekspor & Upload Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .tab-active { border-bottom: 3px solid currentColor; font-weight: 700; }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade { animation: fadeIn 0.25s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Custom Modal Dialog (Pengganti alert/confirm) -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden animate-fade">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 id="modal-title" class="font-bold text-lg text-slate-800">Judul Modal</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-2 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div id="modal-body" class="p-6 max-h-[75vh] overflow-y-auto text-sm text-slate-600"></div>
+            <div id="modal-footer" class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2"></div>
+        </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header id="main-header" class="bg-emerald-700 text-white shadow-lg sticky top-0 z-40 transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between py-3 gap-3">
+                <!-- Brand Logo & School Name -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('parent')">
+                    <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center text-2xl shadow-inner">
+                        <i class="fa-solid fa-graduation-cap"></i>
+                    </div>
+                    <div>
+                        <h1 id="header-school-name" class="font-extrabold text-lg sm:text-xl tracking-tight leading-tight">EduPortal Terpadu</h1>
+                        <p id="header-school-tagline" class="text-xs text-white/80">Sistem Akademik, Tahfidz & Wali Kelas</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Menu Buttons -->
+                <nav class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <button onclick="switchView('parent')" id="nav-parent" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-emerald-800 shadow-sm transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-users"></i> <span>Orang Tua</span>
+                    </button>
+                    <button onclick="switchView('student')" id="nav-student" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-graduate"></i> <span>Siswa</span>
+                    </button>
+                    <button onclick="switchView('teacher')" id="nav-teacher" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-chalkboard-user"></i> <span>Guru</span>
+                    </button>
+                    <button onclick="switchView('tahfidz')" id="nav-tahfidz" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-book-quran"></i> <span>Kelas Tahfidz</span>
+                    </button>
+                    <button onclick="switchView('homeroom')" id="nav-homeroom" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5 relative">
+                        <i class="fa-solid fa-user-tie"></i> <span>Wali Kelas</span>
+                        <span id="nav-msg-badge" class="hidden bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
+                    <button onclick="switchView('admin')" id="nav-admin" class="nav-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-400 hover:bg-amber-300 text-slate-900 shadow-sm transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-halved"></i> <span>Admin</span>
+                    </button>
+                    <span id="cloud-sync-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 text-white flex items-center gap-1.5" title="Status Sinkronisasi Database Online">
+                        <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span> <span>Menghubungkan...</span>
+                    </span>
+                </nav>
+            </div>
+        </div>
+        <!-- Running School Announcement Banner -->
+        <div class="bg-black/20 text-white/95 text-xs py-1.5 px-4">
+            <div class="max-w-7xl mx-auto flex items-center gap-2 overflow-hidden">
+                <span class="bg-amber-400 text-slate-900 font-bold px-2 py-0.5 rounded text-[10px] uppercase shrink-0">Info Sekolah</span>
+                <p id="header-announcement" class="truncate">Selamat datang di Portal Akademik Terpadu. Orang tua dapat memantau nilai akademik, capaian Tahfidz, dan laporan Wali Kelas tanpa login.</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ===================================================================== -->
+        <!-- 1. LAMAN ORANG TUA (AKSES BEBAS TANPA LOGIN + CONTACT CENTER)         -->
+        <!-- ===================================================================== -->
+        <section id="view-parent" class="view-section animate-fade space-y-6">
+            <!-- Banner Laman Orang Tua (Dapat diubah Admin) -->
+            <div class="bg-gradient-to-r from-emerald-700 to-teal-600 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <span class="inline-block bg-white/20 text-xs font-semibold px-3 py-1 rounded-full mb-2">Akses Terbuka Wali Murid</span>
+                    <h2 id="parent-banner-title" class="text-2xl font-extrabold">Portal Informasi Orang Tua</h2>
+                    <p id="parent-banner-desc" class="text-sm text-emerald-50 mt-1">Pantau nilai seluruh mata pelajaran, tanggungan tugas, perkembangan hafalan Al-Qur'an, kehadiran, serta hubungi Wali Kelas secara langsung.</p>
+                </div>
+                <div class="bg-white/15 backdrop-blur p-3.5 rounded-xl border border-white/20 w-full md:w-auto">
+                    <label class="block text-[11px] uppercase tracking-wider font-bold text-emerald-100 mb-1">Pilih Rombel & Nama Putra/Putri</label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <select id="parent-class-select" onchange="onParentClassChange()" class="bg-white text-slate-800 text-sm font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                        </select>
+                        <select id="parent-student-select" onchange="renderParentDashboard()" class="bg-white text-slate-800 text-sm font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 min-w-[180px]">
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profil Singkat Anak Terpilih -->
+            <div id="parent-student-summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+            <!-- Sub-Tab Navigasi Laporan Orang Tua -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="flex overflow-x-auto border-b border-slate-200 bg-slate-50/70 px-2">
+                    <button onclick="switchParentTab('akademik')" id="ptab-akademik" class="parent-tab tab-active text-emerald-700 px-4 py-3.5 text-sm whitespace-nowrap flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line"></i> Nilai & Tugas Mapel
+                    </button>
+                    <button onclick="switchParentTab('tahfidz')" id="ptab-tahfidz" class="parent-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                        <i class="fa-solid fa-book-quran"></i> Capaian Tahfidz Al-Qur'an
+                    </button>
+                    <button onclick="switchParentTab('walikelas')" id="ptab-walikelas" class="parent-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                        <i class="fa-solid fa-clipboard-user"></i> Laporan Wali Kelas
+                    </button>
+                    <button onclick="switchParentTab('contact')" id="ptab-contact" class="parent-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                        <i class="fa-solid fa-headset"></i> Contact Center Guru & Wali Kelas
+                    </button>
+                </div>
+
+                <!-- Tab 1: Nilai & Tugas Mapel -->
+                <div id="pcontent-akademik" class="p-5 sm:p-6 space-y-6">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        <h3 class="font-bold text-lg text-slate-800">Rincian Nilai & Evaluasi Mata Pelajaran</h3>
+                        <select id="parent-subject-filter" onchange="renderParentDashboard()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-emerald-500">
+                            <option value="ALL">Semua Mata Pelajaran</option>
+                        </select>
+                    </div>
+
+                    <!-- Tugas Belum Dikerjakan -->
+                    <div>
+                        <h4 class="font-bold text-sm text-rose-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-clock"></i> Tugas Belum Dikerjakan & Deadline
+                        </h4>
+                        <div id="parent-pending-tasks" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                    </div>
+
+                    <!-- Tabel Nilai Per Mata Pelajaran -->
+                    <div>
+                        <h4 class="font-bold text-sm text-emerald-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-award"></i> Daftar Nilai & Catatan Guru
+                        </h4>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead class="bg-slate-100 text-slate-700 font-semibold">
+                                    <tr>
+                                        <th class="p-3 border-b">Mata Pelajaran</th>
+                                        <th class="p-3 border-b">Judul Tugas / Penilaian</th>
+                                        <th class="p-3 border-b text-center">Nilai</th>
+                                        <th class="p-3 border-b">Catatan Guru</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="parent-grades-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Capaian Tahfidz Al-Qur'an -->
+                <div id="pcontent-tahfidz" class="p-5 sm:p-6 hidden space-y-5">
+                    <div id="parent-tahfidz-container"></div>
+                </div>
+
+                <!-- Tab 3: Laporan Wali Kelas -->
+                <div id="pcontent-walikelas" class="p-5 sm:p-6 hidden space-y-5">
+                    <div id="parent-homeroom-container"></div>
+                </div>
+
+                <!-- Tab 4: Contact Center -->
+                <div id="pcontent-contact" class="p-5 sm:p-6 hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Kontak Cepat WhatsApp -->
+                        <div class="space-y-4">
+                            <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                                <i class="fa-brands fa-whatsapp text-emerald-600 text-xl"></i> Hubungi Langsung via WhatsApp
+                            </h3>
+                            <p class="text-sm text-slate-600">Klik tombol WhatsApp di bawah ini untuk berkomunikasi langsung dengan Wali Kelas, Musyrif Tahfidz, atau Guru Mata Pelajaran.</p>
+                            <div id="parent-whatsapp-list" class="space-y-3"></div>
+                        </div>
+
+                        <!-- Form Kirim Pesan Langsung ke Laman Wali Kelas -->
+                        <div class="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+                            <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-paper-plane text-emerald-600"></i> Kirim Pesan Langsung ke Laman Wali Kelas
+                            </h3>
+                            <p class="text-xs text-slate-500">Pesan yang Anda kirim akan langsung masuk dan tampil pada dashboard akun <strong>Wali Kelas</strong> rombel putra/putri Anda.</p>
+                            <form onsubmit="sendParentMessage(event)" class="space-y-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pengirim (Orang Tua / Wali)</label>
+                                    <input type="text" id="msg-sender-name" required placeholder="Contoh: Bpk. Ahmad (Ayah dari Rafka)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tujuan Wali Kelas</label>
+                                    <input type="text" id="msg-target-homeroom" readonly class="w-full bg-slate-200/70 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Keperluan / Perihal</label>
+                                    <select id="msg-category" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                        <option value="Izin Tidak Masuk Sekolah">Izin Tidak Masuk Sekolah (Sakit / Acara Keluarga)</option>
+                                        <option value="Konfirmasi Keterlambatan">Konfirmasi Keterlambatan</option>
+                                        <option value="Konsultasi Nilai & Tugas">Konsultasi Nilai & Tugas</option>
+                                        <option value="Perkembangan Tahfidz">Perkembangan Tahfidz</option>
+                                        <option value="Lainnya">Lainnya</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Isi Pesan</label>
+                                    <textarea id="msg-content" rows="3" required placeholder="Tuliskan pesan Anda untuk Wali Kelas..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500"></textarea>
+                                </div>
+                                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-paper-plane"></i> Kirim Pesan ke Wali Kelas
+                                </button>
+                            </form>
+
+                            <!-- Riwayat Pesan Terkirim untuk Siswa ini -->
+                            <div class="pt-3 border-t border-slate-200">
+                                <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Riwayat Pesan Anda & Balasan Wali Kelas</h4>
+                                <div id="parent-sent-messages" class="space-y-2 max-h-48 overflow-y-auto"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 2. LAMAN SISWA (LOGIN KODE AKUN & PASSWORD)                           -->
+        <!-- ===================================================================== -->
+        <section id="view-student" class="view-section hidden animate-fade">
+            <!-- Login Box Siswa -->
+            <div id="student-login-box" class="max-w-md mx-auto bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-8 mt-6">
+                <div class="text-center mb-6">
+                    <div class="w-14 h-14 bg-sky-100 text-sky-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3">
+                        <i class="fa-solid fa-user-graduate"></i>
+                    </div>
+                    <h2 id="student-login-title" class="text-xl font-extrabold text-slate-800">Login Portal Siswa</h2>
+                    <p id="student-login-desc" class="text-xs text-slate-500 mt-1">Masukkan Kode Akun Siswa dan Password untuk mengakses tugas & nilai.</p>
+                </div>
+                <form onsubmit="handleRoleLogin(event, 'student')" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kode Akun Siswa</label>
+                        <input type="text" id="login-student-code" required placeholder="Contoh: SISWA01" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm uppercase focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                        <input type="password" id="login-student-pass" required placeholder="••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-sky-500">
+                    </div>
+                    <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl shadow transition">Masuk Laman Siswa</button>
+                </form>
+                <div class="mt-4 p-3 bg-sky-50 rounded-xl text-xs text-sky-800 border border-sky-100">
+                    <strong>Akun Demo:</strong> Kode <code>SISWA01</code> (atau <code>SISWA02</code>), Password: <code>123</code>
+                </div>
+            </div>
+
+            <!-- Dashboard Siswa -->
+            <div id="student-dashboard" class="hidden space-y-6">
+                <div class="bg-gradient-to-r from-sky-600 to-blue-600 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <span id="student-class-badge" class="bg-white/20 text-xs font-bold px-3 py-1 rounded-full">Rombel</span>
+                        <h2 id="student-welcome-name" class="text-2xl font-extrabold mt-2">Halo, Siswa!</h2>
+                        <p class="text-sm text-sky-100">Pilih mata pelajaran untuk mengerjakan kuis langsung atau mengunggah hasil tugas Anda.</p>
+                    </div>
+                    <button onclick="logoutRole('student')" class="bg-white/15 hover:bg-white/25 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </div>
+
+                <!-- Filter Mapel Siswa -->
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-filter text-sky-600"></i>
+                        <span class="text-sm font-bold text-slate-700">Filter Mata Pelajaran:</span>
+                    </div>
+                    <select id="student-subject-filter" onchange="renderStudentDashboard()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white min-w-[200px]">
+                        <option value="ALL">Semua Mata Pelajaran</option>
+                    </select>
+                </div>
+
+                <!-- Daftar Tugas Siswa -->
+                <div id="student-tasks-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 3. LAMAN GURU (LOGIN + BUAT TUGAS + PENILAIAN + EKSPOR/IMPORT EXCEL)  -->
+        <!-- ===================================================================== -->
+        <section id="view-teacher" class="view-section hidden animate-fade">
+            <!-- Login Box Guru -->
+            <div id="teacher-login-box" class="max-w-md mx-auto bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-8 mt-6">
+                <div class="text-center mb-6">
+                    <div class="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3">
+                        <i class="fa-solid fa-chalkboard-user"></i>
+                    </div>
+                    <h2 id="teacher-login-title" class="text-xl font-extrabold text-slate-800">Login Portal Guru</h2>
+                    <p id="teacher-login-desc" class="text-xs text-slate-500 mt-1">Kelola tugas mata pelajaran, soal kuis otomatis, dan input nilai siswa.</p>
+                </div>
+                <form onsubmit="handleRoleLogin(event, 'teacher')" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kode Akun Guru</label>
+                        <input type="text" id="login-teacher-code" required placeholder="Contoh: GURU01" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm uppercase focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                        <input type="password" id="login-teacher-pass" required placeholder="••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl shadow transition">Masuk Laman Guru</button>
+                </form>
+                <div class="mt-4 p-3 bg-indigo-50 rounded-xl text-xs text-indigo-800 border border-indigo-100">
+                    <strong>Akun Demo:</strong> Kode <code>GURU01</code>, Password: <code>123</code>
+                </div>
+            </div>
+
+            <!-- Dashboard Guru -->
+            <div id="teacher-dashboard" class="hidden space-y-6">
+                <div class="bg-gradient-to-r from-indigo-700 to-purple-700 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <span class="bg-white/20 text-xs font-bold px-3 py-1 rounded-full">Panel Pendidik</span>
+                        <h2 id="teacher-welcome-name" class="text-2xl font-extrabold mt-2">Selamat Datang, Guru!</h2>
+                        <p class="text-sm text-indigo-100">Buat penugasan, beri nilai, dan sinkronkan hasil ke Portal Orang Tua secara otomatis.</p>
+                    </div>
+                    <button onclick="logoutRole('teacher')" class="bg-white/15 hover:bg-white/25 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </div>
+
+                <!-- Sub-Tab Guru -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="flex overflow-x-auto border-b border-slate-200 bg-slate-50 px-2">
+                        <button onclick="switchTeacherTab('create')" id="ttab-create" class="teacher-tab tab-active text-indigo-700 px-4 py-3.5 text-sm whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle"></i> Buat Tugas & Soal Baru
+                        </button>
+                        <button onclick="switchTeacherTab('grade')" id="ttab-grade" class="teacher-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-check-double"></i> Penilaian & Koreksi Siswa
+                        </button>
+                        <button onclick="switchTeacherTab('excel')" id="ttab-excel" class="teacher-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-file-excel"></i> Ekspor & Upload Nilai Excel
+                        </button>
+                    </div>
+
+                    <!-- Tab 1 Guru: Buat Tugas Baru -->
+                    <div id="tcontent-create" class="p-5 sm:p-6">
+                        <form onsubmit="createAssignment(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Mata Pelajaran</label>
+                                <select id="task-subject" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Target Rombel / Kelas</label>
+                                <select id="task-class" onchange="populateTaskTargetStudents()" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Target Siswa (Semua atau Spesifik)</label>
+                                <select id="task-student-target" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                    <option value="ALL">Seluruh Siswa di Kelas Ini</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Tugas</label>
+                                <select id="task-type" onchange="toggleQuizBuilder()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                    <option value="quiz">Kuis Pilihan Ganda (Nilai Otomatis)</option>
+                                    <option value="upload">Tugas Upload Foto / Dokumen Karya</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Judul Tugas / Ulangan</label>
+                                <input type="text" id="task-title" required placeholder="Contoh: Latihan Soal Pecahan Bab 2" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Deadline Pengerjaan</label>
+                                <input type="date" id="task-deadline" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Instruksi / Kolom Soal</label>
+                                <textarea id="task-instructions" rows="3" required placeholder="Tuliskan instruksi pengerjaan atau deskripsi soal di sini..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm"></textarea>
+                            </div>
+
+                            <!-- Builder Soal Pilihan Ganda (Jika Jenis Tugas = Quiz) -->
+                            <div id="quiz-builder-area" class="md:col-span-2 bg-indigo-50/70 p-4 rounded-xl border border-indigo-100 space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <h4 class="font-bold text-sm text-indigo-900">Daftar Soal Pilihan Ganda (Otomatis Dinilai)</h4>
+                                    <button type="button" onclick="addQuizQuestionField()" class="bg-indigo-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-700">
+                                        + Tambah Soal
+                                    </button>
+                                </div>
+                                <div id="quiz-questions-container" class="space-y-3"></div>
+                            </div>
+
+                            <div class="md:col-span-2 flex justify-end">
+                                <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-xl shadow transition flex items-center gap-2">
+                                    <i class="fa-solid fa-paper-plane"></i> Terbitkan Tugas ke Siswa
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Tab 2 Guru: Penilaian & Koreksi -->
+                    <div id="tcontent-grade" class="p-5 sm:p-6 hidden space-y-4">
+                        <div class="flex flex-wrap gap-3 items-center justify-between bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                            <div class="flex flex-wrap gap-2">
+                                <select id="grade-filter-class" onchange="renderTeacherGrading()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                                <select id="grade-filter-subject" onchange="renderTeacherGrading()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                            </div>
+                            <span class="text-xs text-slate-500">Perubahan nilai & catatan otomatis tampil di Laman Orang Tua.</span>
+                        </div>
+                        <div id="teacher-grading-list" class="space-y-3"></div>
+                    </div>
+
+                    <!-- Tab 3 Guru: Ekspor & Upload Excel -->
+                    <div id="tcontent-excel" class="p-5 sm:p-6 hidden space-y-5">
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 space-y-3">
+                            <h3 class="font-bold text-base text-emerald-900 flex items-center gap-2">
+                                <i class="fa-solid fa-file-excel text-emerald-600 text-xl"></i> Input Nilai Massal via Microsoft Excel (.xlsx)
+                            </h3>
+                            <p class="text-sm text-emerald-800">Unduh format Excel berisi daftar siswa per rombel, salin-tempel (<em>copy-paste</em>) nilai dan catatan dari rekap Anda, lalu unggah kembali ke sistem.</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                                <div>
+                                    <label class="block text-xs font-bold text-emerald-900 mb-1">Pilih Rombel</label>
+                                    <select id="teacher-excel-class" class="w-full border border-emerald-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-emerald-900 mb-1">Pilih Mata Pelajaran</label>
+                                    <select id="teacher-excel-subject" class="w-full border border-emerald-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-emerald-900 mb-1">Judul Penilaian (Contoh: PH 1)</label>
+                                    <input type="text" id="teacher-excel-title" value="Penilaian Harian 1" class="w-full border border-emerald-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-3 pt-3">
+                                <button onclick="exportTeacherExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow flex items-center gap-2">
+                                    <i class="fa-solid fa-download"></i> 1. Download Template Excel
+                                </button>
+                                <label class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow flex items-center gap-2 cursor-pointer">
+                                    <i class="fa-solid fa-upload"></i> 2. Upload File Excel Nilai
+                                    <input type="file" accept=".xlsx, .xls" onchange="importTeacherExcel(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 4. LAMAN KELAS TAHFIDZ (CEKLIS JUZ/SURAT + EKSPOR/UPLOAD EXCEL)       -->
+        <!-- ===================================================================== -->
+        <section id="view-tahfidz" class="view-section hidden animate-fade">
+            <!-- Login Box Tahfidz -->
+            <div id="tahfidz-login-box" class="max-w-md mx-auto bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-8 mt-6">
+                <div class="text-center mb-6">
+                    <div class="w-14 h-14 bg-teal-100 text-teal-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3">
+                        <i class="fa-solid fa-book-quran"></i>
+                    </div>
+                    <h2 id="tahfidz-login-title" class="text-xl font-extrabold text-slate-800">Login Musyrif / Kelas Tahfidz</h2>
+                    <p id="tahfidz-login-desc" class="text-xs text-slate-500 mt-1">Catat perkembangan hafalan Juz & Surat Al-Qur'an siswa.</p>
+                </div>
+                <form onsubmit="handleRoleLogin(event, 'tahfidz')" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kode Akun Tahfidz</label>
+                        <input type="text" id="login-tahfidz-code" required placeholder="Contoh: TAHFIDZ01" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm uppercase focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                        <input type="password" id="login-tahfidz-pass" required placeholder="••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl shadow transition">Masuk Kelas Tahfidz</button>
+                </form>
+                <div class="mt-4 p-3 bg-teal-50 rounded-xl text-xs text-teal-800 border border-teal-100">
+                    <strong>Akun Demo:</strong> Kode <code>TAHFIDZ01</code>, Password: <code>123</code>
+                </div>
+            </div>
+
+            <!-- Dashboard Tahfidz -->
+            <div id="tahfidz-dashboard" class="hidden space-y-6">
+                <div class="bg-gradient-to-r from-teal-700 to-emerald-700 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <span class="bg-white/20 text-xs font-bold px-3 py-1 rounded-full">Halaqah & Capaian Al-Qur'an</span>
+                        <h2 id="tahfidz-welcome-name" class="text-2xl font-extrabold mt-2">Kelas Tahfidz</h2>
+                        <p class="text-sm text-teal-100">Ceklis Juz atau Surat yang telah dihafal siswa. Data otomatis terhubung ke Orang Tua.</p>
+                    </div>
+                    <button onclick="logoutRole('tahfidz')" class="bg-white/15 hover:bg-white/25 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </div>
+
+                <!-- Bar Ekspor & Upload Excel Tahfidz -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase">Pilih Rombel</label>
+                            <select id="tahfidz-class-select" onchange="onTahfidzClassChange()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase">Pilih Nama Siswa</label>
+                            <select id="tahfidz-student-select" onchange="renderTahfidzChecklist()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white min-w-[200px]"></select>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportTahfidzExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-file-excel"></i> Ekspor Excel Tahfidz
+                        </button>
+                        <label class="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer">
+                            <i class="fa-solid fa-upload"></i> Upload Excel Tahfidz
+                            <input type="file" accept=".xlsx, .xls" onchange="importTahfidzExcel(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Area Ceklis Juz & Surat Al-Qur'an -->
+                <div id="tahfidz-checklist-card" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 5. LAMAN WALI KELAS (KEHADIRAN, TERLAMBAT, KEGIATAN & INBOX PESAN)    -->
+        <!-- ===================================================================== -->
+        <section id="view-homeroom" class="view-section hidden animate-fade">
+            <!-- Login Box Wali Kelas -->
+            <div id="homeroom-login-box" class="max-w-md mx-auto bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-8 mt-6">
+                <div class="text-center mb-6">
+                    <div class="w-14 h-14 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3">
+                        <i class="fa-solid fa-user-tie"></i>
+                    </div>
+                    <h2 id="homeroom-login-title" class="text-xl font-extrabold text-slate-800">Login Wali Kelas</h2>
+                    <p id="homeroom-login-desc" class="text-xs text-slate-500 mt-1">Kelola kehadiran, catatan keterlambatan, kegiatan luar siswa & kotak masuk orang tua.</p>
+                </div>
+                <form onsubmit="handleRoleLogin(event, 'homeroom')" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kode Akun Wali Kelas</label>
+                        <input type="text" id="login-homeroom-code" required placeholder="Contoh: WALI01" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm uppercase focus:ring-2 focus:ring-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                        <input type="password" id="login-homeroom-pass" required placeholder="••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-amber-500">
+                    </div>
+                    <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2.5 rounded-xl shadow transition">Masuk Laman Wali Kelas</button>
+                </form>
+                <div class="mt-4 p-3 bg-amber-50 rounded-xl text-xs text-amber-900 border border-amber-200">
+                    <strong>Akun Demo:</strong> Kode <code>WALI01</code> (Kelas 1A) atau <code>WALI02</code> (Kelas 1B), Password: <code>123</code>
+                </div>
+            </div>
+
+            <!-- Dashboard Wali Kelas -->
+            <div id="homeroom-dashboard" class="hidden space-y-6">
+                <div class="bg-gradient-to-r from-amber-600 to-orange-600 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <span id="homeroom-class-badge" class="bg-white/20 text-xs font-bold px-3 py-1 rounded-full">Wali Kelas</span>
+                        <h2 id="homeroom-welcome-name" class="text-2xl font-extrabold mt-2">Dashboard Wali Kelas</h2>
+                        <p class="text-sm text-amber-100">Input rekap kehadiran, hari keterlambatan, kegiatan di luar kelas, dan baca pesan masuk dari Orang Tua.</p>
+                    </div>
+                    <button onclick="logoutRole('homeroom')" class="bg-white/15 hover:bg-white/25 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </div>
+
+                <!-- Sub-Tab Wali Kelas: Data Siswa vs Kotak Masuk Orang Tua -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="flex overflow-x-auto border-b border-slate-200 bg-slate-50 px-2">
+                        <button onclick="switchHomeroomTab('students')" id="htab-students" class="homeroom-tab tab-active text-amber-700 px-4 py-3.5 text-sm whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-users-rectangle"></i> Kehadiran, Keterlambatan & Kegiatan Siswa
+                        </button>
+                        <button onclick="switchHomeroomTab('inbox')" id="htab-inbox" class="homeroom-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-envelope-open-text"></i> Pesan Masuk Orang Tua
+                            <span id="homeroom-inbox-count" class="bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                        </button>
+                    </div>
+
+                    <!-- Tab 1 Wali Kelas: Form Siswa -->
+                    <div id="hcontent-students" class="p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 bg-amber-50/70 p-4 rounded-xl border border-amber-200">
+                            <div>
+                                <label class="block text-xs font-bold text-amber-900 mb-1">Pilih Rombel Kelas</label>
+                                <select id="homeroom-class-select" onchange="renderHomeroomStudents()" class="border border-amber-300 rounded-xl px-3 py-2 text-sm font-bold bg-white"></select>
+                            </div>
+                            <p class="text-xs text-amber-800 max-w-md">Setiap perubahan yang Anda simpan pada kartu siswa di bawah ini akan langsung tampil pada menu <strong>Laporan Wali Kelas</strong> di Laman Orang Tua.</p>
+                        </div>
+                        <div id="homeroom-students-list" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+                    </div>
+
+                    <!-- Tab 2 Wali Kelas: Kotak Masuk Pesan Langsung dari Orang Tua -->
+                    <div id="hcontent-inbox" class="p-5 sm:p-6 hidden space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-bold text-lg text-slate-800">Pesan Langsung dari Orang Tua Wali Murid</h3>
+                            <span class="text-xs text-slate-500">Balasan Anda akan langsung terlihat oleh Orang Tua.</span>
+                        </div>
+                        <div id="homeroom-messages-list" class="space-y-3"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- 6. PANEL ADMIN (KONTROL PENUH + EXCEL DATA SISWA + WA GURU + AKUN)    -->
+        <!-- ===================================================================== -->
+        <section id="view-admin" class="view-section hidden animate-fade">
+            <!-- Login Box Admin -->
+            <div id="admin-login-box" class="max-w-md mx-auto bg-white rounded-2xl shadow-md border border-slate-200 p-6 sm:p-8 mt-6">
+                <div class="text-center mb-6">
+                    <div class="w-14 h-14 bg-slate-800 text-amber-400 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-3">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <h2 class="text-xl font-extrabold text-slate-800">Login Administrator Sekolah</h2>
+                    <p class="text-xs text-slate-500 mt-1">Kontrol penuh isi seluruh laman, data siswa Excel, kontak WA guru, dan akun sistem.</p>
+                </div>
+                <form onsubmit="handleRoleLogin(event, 'admin')" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kode Akun Admin</label>
+                        <input type="text" id="login-admin-code" required placeholder="ADM01" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm uppercase focus:ring-2 focus:ring-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+                        <input type="password" id="login-admin-pass" required placeholder="••••••" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-slate-800">
+                    </div>
+                    <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 rounded-xl shadow transition">Masuk Panel Admin</button>
+                </form>
+                <div class="mt-4 p-3 bg-slate-100 rounded-xl text-xs text-slate-700 border border-slate-200">
+                    <strong>Akun Default:</strong> Kode <code id="hint-admin-code">ADM01</code>, Password: <code id="hint-admin-pass">123</code>
+                </div>
+            </div>
+
+            <!-- Dashboard Admin -->
+            <div id="admin-dashboard" class="hidden space-y-6">
+                <div class="bg-slate-900 rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <span class="bg-amber-400 text-slate-900 text-xs font-extrabold px-3 py-1 rounded-full">Super Administrator</span>
+                        <h2 class="text-2xl font-extrabold mt-2">Pusat Kontrol & Manajemen Website Sekolah</h2>
+                        <p class="text-sm text-slate-300">Edit tampilan & teks semua laman, kelola 12 rombel, impor/ekspor data siswa Excel, update WhatsApp guru, dan ubah kredensial login.</p>
+                    </div>
+                    <button onclick="logoutRole('admin')" class="bg-white/15 hover:bg-white/25 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-right-from-bracket"></i> Keluar
+                    </button>
+                </div>
+
+                <!-- Sub-Tab Admin Lengkap -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="flex overflow-x-auto border-b border-slate-200 bg-slate-50 px-2">
+                        <button onclick="switchAdminTab('site')" id="atab-site" class="admin-tab tab-active text-slate-900 px-4 py-3.5 text-sm whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-sliders"></i> Kontrol Tampilan & Teks Laman
+                        </button>
+                        <button onclick="switchAdminTab('students')" id="atab-students" class="admin-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-user-graduate"></i> Data Siswa & Excel
+                        </button>
+                        <button onclick="switchAdminTab('staff')" id="atab-staff" class="admin-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-brands fa-whatsapp"></i> Guru, Wali Kelas & No. WA
+                        </button>
+                        <button onclick="switchAdminTab('subjects')" id="atab-subjects" class="admin-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-book"></i> Mata Pelajaran & 12 Rombel
+                        </button>
+                        <button onclick="switchAdminTab('excelgrades')" id="atab-excelgrades" class="admin-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-file-excel"></i> Rekap Nilai Excel
+                        </button>
+                        <button onclick="switchAdminTab('security')" id="atab-security" class="admin-tab text-slate-600 hover:text-slate-900 px-4 py-3.5 text-sm font-medium whitespace-nowrap flex items-center gap-2">
+                            <i class="fa-solid fa-key"></i> Ubah Akun & Password Admin
+                        </button>
+                    </div>
+
+                    <!-- TAB ADMIN 1: KONTROL PENUH TAMPILAN & ISI SEMUA LAMAN -->
+                    <div id="acontent-site" class="p-5 sm:p-6 space-y-5">
+                        <div class="border-b border-slate-100 pb-3">
+                            <h3 class="font-bold text-lg text-slate-800">Kontrol Konten & Informasi Seluruh Laman</h3>
+                            <p class="text-xs text-slate-500">Admin dapat mengubah nama sekolah, pengumuman berjalan, tema warna utama, serta judul & deskripsi pada Laman Orang Tua, Siswa, Guru, Tahfidz, dan Wali Kelas.</p>
+                        </div>
+                        <form onsubmit="saveSiteSettings(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Sekolah / Lembaga</label>
+                                <input type="text" id="cfg-school-name" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Slogan / Sub-judul Header</label>
+                                <input type="text" id="cfg-school-tagline" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Tema Warna Utama Website</label>
+                                <select id="cfg-theme-color" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                    <option value="emerald">Hijau Zamrud (Emerald - Default)</option>
+                                    <option value="blue">Biru Akademik (Blue)</option>
+                                    <option value="indigo">Ungu Indigo (Indigo)</option>
+                                    <option value="teal">Tosca Islami (Teal)</option>
+                                    <option value="slate">Abu-Abu Elegan (Slate)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Teks Pengumuman Banner Atas</label>
+                                <input type="text" id="cfg-announcement" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                            </div>
+
+                            <!-- Kontrol Teks Laman Orang Tua -->
+                            <div class="md:col-span-2 bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div class="md:col-span-2 font-bold text-xs uppercase text-emerald-800">Pengaturan Informasi Laman Orang Tua</div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Banner Laman Orang Tua</label>
+                                    <input type="text" id="cfg-parent-title" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Laman Orang Tua</label>
+                                    <input type="text" id="cfg-parent-desc" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                </div>
+                            </div>
+
+                            <!-- Kontrol Teks Laman Siswa, Guru, Tahfidz & Wali Kelas -->
+                            <div class="bg-sky-50/70 p-4 rounded-xl border border-sky-200 space-y-2">
+                                <div class="font-bold text-xs uppercase text-sky-800">Informasi Laman Siswa</div>
+                                <input type="text" id="cfg-student-title" placeholder="Judul Laman Siswa" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                <input type="text" id="cfg-student-desc" placeholder="Keterangan Laman Siswa" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+
+                            <div class="bg-indigo-50/70 p-4 rounded-xl border border-indigo-200 space-y-2">
+                                <div class="font-bold text-xs uppercase text-indigo-800">Informasi Laman Guru</div>
+                                <input type="text" id="cfg-teacher-title" placeholder="Judul Laman Guru" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                <input type="text" id="cfg-teacher-desc" placeholder="Keterangan Laman Guru" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+
+                            <div class="bg-teal-50/70 p-4 rounded-xl border border-teal-200 space-y-2">
+                                <div class="font-bold text-xs uppercase text-teal-800">Informasi Laman Kelas Tahfidz</div>
+                                <input type="text" id="cfg-tahfidz-title" placeholder="Judul Laman Tahfidz" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                <input type="text" id="cfg-tahfidz-desc" placeholder="Keterangan Laman Tahfidz" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+
+                            <div class="bg-amber-50/70 p-4 rounded-xl border border-amber-200 space-y-2">
+                                <div class="font-bold text-xs uppercase text-amber-800">Informasi Laman Wali Kelas</div>
+                                <input type="text" id="cfg-homeroom-title" placeholder="Judul Laman Wali Kelas" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                <input type="text" id="cfg-homeroom-desc" placeholder="Keterangan Laman Wali Kelas" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+
+                            <div class="md:col-span-2 flex justify-end">
+                                <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-6 py-2.5 rounded-xl shadow transition flex items-center gap-2">
+                                    <i class="fa-solid fa-floppy-disk"></i> Simpan Semua Perubahan Laman
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- TAB ADMIN 2: MANAJEMEN DATA SISWA + EKSPOR & UPLOAD EXCEL -->
+                    <div id="acontent-students" class="p-5 sm:p-6 hidden space-y-5">
+                        <!-- Box Ekspor & Upload Excel Data Siswa -->
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                            <div>
+                                <h3 class="font-bold text-base text-emerald-900 flex items-center gap-2">
+                                    <i class="fa-solid fa-file-excel text-emerald-600 text-xl"></i> Ekspor & Upload Excel Data Siswa
+                                </h3>
+                                <p class="text-xs text-emerald-800 mt-1">Unduh data siswa ke Excel untuk mengedit massal atau menambahkan siswa baru via <em>copy-paste</em>, lalu unggah kembali file <code>.xlsx</code>.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2 shrink-0">
+                                <button onclick="exportStudentsExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow flex items-center gap-2">
+                                    <i class="fa-solid fa-download"></i> Ekspor Excel Data Siswa
+                                </button>
+                                <label class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm shadow flex items-center gap-2 cursor-pointer">
+                                    <i class="fa-solid fa-upload"></i> Upload Excel Data Siswa
+                                    <input type="file" accept=".xlsx, .xls" onchange="importStudentsExcel(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Form Tambah Siswa Manual -->
+                        <form onsubmit="addStudentManual(event)" class="bg-slate-50 p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Siswa</label>
+                                <input type="text" id="new-stu-name" required placeholder="Nama Siswa" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Rombel / Kelas</label>
+                                <select id="new-stu-class" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Kode Akun Siswa</label>
+                                <input type="text" id="new-stu-code" required placeholder="SISWA05" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm uppercase bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Password Siswa</label>
+                                <input type="text" id="new-stu-pass" value="123" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+                            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-xl text-sm shadow">
+                                + Tambah Siswa
+                            </button>
+                        </form>
+
+                        <!-- Filter & Tabel Data Siswa -->
+                        <div class="flex flex-wrap justify-between items-center gap-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-slate-600">Filter Rombel:</span>
+                                <select id="admin-stu-class-filter" onchange="renderAdminStudents()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white">
+                                    <option value="ALL">Semua 12 Rombel</option>
+                                </select>
+                            </div>
+                            <span id="admin-stu-total-badge" class="text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-full">Total: 0 Siswa</span>
+                        </div>
+
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead class="bg-slate-100 text-slate-700 font-semibold">
+                                    <tr>
+                                        <th class="p-3 border-b">Kode Akun</th>
+                                        <th class="p-3 border-b">Nama Siswa</th>
+                                        <th class="p-3 border-b">Rombel</th>
+                                        <th class="p-3 border-b">Password</th>
+                                        <th class="p-3 border-b text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-students-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- TAB ADMIN 3: KELOLA GURU, WALI KELAS, TAHFIDZ & UPDATE NOMOR WHATSAPP -->
+                    <div id="acontent-staff" class="p-5 sm:p-6 hidden space-y-5">
+                        <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <div>
+                                <h3 class="font-bold text-base text-emerald-900">Manajemen Guru, Wali Kelas, Musyrif & Nomor WhatsApp</h3>
+                                <p class="text-xs text-emerald-800">Update nomor WhatsApp guru di bawah ini. Perubahan nomor WA akan langsung diperbarui pada menu <strong>Contact Center</strong> di Laman Orang Tua.</p>
+                            </div>
+                        </div>
+
+                        <!-- Form Tambah Staf / Guru Baru -->
+                        <form onsubmit="addStaffAccount(event)" class="bg-slate-50 p-4 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Guru / Wali Kelas</label>
+                                <input type="text" id="new-staff-name" required placeholder="Contoh: Ustadz Ridwan, S.Pd" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Peran</label>
+                                <select id="new-staff-role" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                    <option value="teacher">Guru Mapel</option>
+                                    <option value="homeroom">Wali Kelas</option>
+                                    <option value="tahfidz">Musyrif Tahfidz</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Rombel / Mapel</label>
+                                <input type="text" id="new-staff-info" required placeholder="Kelas 1C / IPA" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp (628...)</label>
+                                <input type="text" id="new-staff-wa" required placeholder="6281234567890" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Kode Login</label>
+                                <input type="text" id="new-staff-code" required placeholder="GURU02" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm uppercase bg-white">
+                            </div>
+                            <div class="sm:col-span-6 flex justify-end">
+                                <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-5 rounded-xl text-sm shadow">
+                                    + Tambah Akun & Kontak Guru
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Tabel Daftar Guru & Edit Cepat Nomor WhatsApp -->
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead class="bg-slate-100 text-slate-700 font-semibold">
+                                    <tr>
+                                        <th class="p-3 border-b">Kode & Pass</th>
+                                        <th class="p-3 border-b">Nama Pendidik</th>
+                                        <th class="p-3 border-b">Peran & Tugas</th>
+                                        <th class="p-3 border-b">Nomor WhatsApp (Format 628...)</th>
+                                        <th class="p-3 border-b text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-staff-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- TAB ADMIN 4: MATA PELAJARAN & 12 ROMBEL -->
+                    <div id="acontent-subjects" class="p-5 sm:p-6 hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Kelola Mata Pelajaran -->
+                        <div class="space-y-4">
+                            <h3 class="font-bold text-base text-slate-800">Daftar Mata Pelajaran (Fleksibel)</h3>
+                            <form onsubmit="addSubject(event)" class="flex gap-2">
+                                <input type="text" id="new-subject-name" required placeholder="Nama Mata Pelajaran Baru..." class="flex-grow border border-slate-300 rounded-xl px-3 py-2 text-sm">
+                                <button type="submit" class="bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-sm">+ Tambah</button>
+                            </form>
+                            <div id="admin-subjects-list" class="space-y-2"></div>
+                        </div>
+
+                        <!-- Kelola Nama 12 Rombel -->
+                        <div class="space-y-4">
+                            <h3 class="font-bold text-base text-slate-800">Pengaturan Nama 12 Rombel / Kelas</h3>
+                            <p class="text-xs text-slate-500">Ubah nama 12 kelas sesuai jenjang sekolah Anda (misal: Kelas 1A-6B atau VII A-IX D).</p>
+                            <div id="admin-classes-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB ADMIN 5: REKAP NILAI EXCEL -->
+                    <div id="acontent-excelgrades" class="p-5 sm:p-6 hidden space-y-4">
+                        <h3 class="font-bold text-base text-slate-800">Ekspor & Impor Rekap Nilai Akademik (Excel)</h3>
+                        <p class="text-xs text-slate-600">Gunakan fitur ini untuk mengunduh atau mengunggah nilai siswa per rombel dan mata pelajaran dari panel Admin.</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Rombel</label>
+                                <select id="admin-excel-class" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Mata Pelajaran</label>
+                                <select id="admin-excel-subject" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"></select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Judul Penilaian</label>
+                                <input type="text" id="admin-excel-title" value="Nilai Ujian Tengah Semester" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-3">
+                            <button onclick="exportAdminGradesExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow flex items-center gap-2">
+                                <i class="fa-solid fa-download"></i> Download Template Nilai Excel
+                            </button>
+                            <label class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-4 py-2.5 rounded-xl text-sm shadow flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-upload"></i> Upload File Nilai Excel
+                                <input type="file" accept=".xlsx, .xls" onchange="importAdminGradesExcel(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- TAB ADMIN 6: PENGATURAN UBAH AKUN & PASSWORD ADMIN -->
+                    <div id="acontent-security" class="p-5 sm:p-6 hidden">
+                        <div class="max-w-lg bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl">
+                                    <i class="fa-solid fa-user-shield"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-base text-slate-800">Ubah Kode Akun & Password Administrator</h3>
+                                    <p class="text-xs text-slate-500">Perbarui kredensial login utama untuk keamanan panel Admin.</p>
+                                </div>
+                            </div>
+                            <form onsubmit="updateAdminCredentials(event)" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Kode Akun Admin Baru</label>
+                                    <input type="text" id="admin-new-code" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm uppercase bg-white focus:ring-2 focus:ring-slate-800">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Password Admin Baru</label>
+                                    <input type="text" id="admin-new-pass" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-slate-800">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Konfirmasi Password Baru</label>
+                                    <input type="text" id="admin-confirm-pass" required class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:ring-2 focus:ring-slate-800">
+                                </div>
+                                <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-4 rounded-xl shadow transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-key"></i> Simpan Akun & Password Baru
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-5 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
+            <p>&copy; 2026 <strong id="footer-school-name" class="text-slate-700">EduPortal Terpadu</strong>. Sistem Informasi Akademik, Tahfidz & Wali Kelas.</p>
+            <button onclick="resetDemoData()" class="text-rose-600 hover:underline font-medium">Reset Data Default</button>
+        </div>
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        /* ============================================================================
+           1. DATA DEFAULT & CLOUD FIRESTORE STATE MANAGEMENT
+           ============================================================================ */
+        const STORAGE_KEY = 'eduportal_terpadu_v3';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'eduportal-sekolah';
+        let db = null;
+        let auth = null;
+        let currentCloudUser = null;
+        let cloudDocRef = null;
+        let isApplyingRemoteUpdate = false;
+
+        const QURAN_ITEMS = [
+            "Juz 30 (Juz 'Amma)", "Juz 29 (Tabarak)", "Juz 28 (Qad Sami'Allah)", "Juz 1 (Alif Lam Mim)", "Juz 2 (Sayaqul)",
+            "QS. An-Naba'", "QS. An-Nazi'at", "QS. 'Abasa", "QS. At-Takwir", "QS. Al-Infitar",
+            "QS. Al-Mutaffifin", "QS. Al-Insyiqaq", "QS. Al-Buruj", "QS. At-Tariq", "QS. Al-A'la",
+            "QS. Al-Mulk", "QS. Al-Qalam", "QS. Al-Haqqah", "QS. Yasin", "QS. Al-Kahfi"
+        ];
+
+        const DAYS_OF_WEEK = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
+        const defaultState = {
+            siteConfig: {
+                schoolName: "SDIT / SMPIT Al-Hikmah Terpadu",
+                tagline: "Portal Akademik, Kelas Tahfidz & Wali Kelas",
+                themeColor: "emerald",
+                announcement: "Selamat datang di Portal Akademik Terpadu. Orang tua dapat memantau nilai, tugas, capaian Tahfidz, laporan Wali Kelas, serta mengirim pesan langsung tanpa login.",
+                parentTitle: "Portal Informasi Orang Tua",
+                parentDesc: "Pantau nilai seluruh mata pelajaran, tanggungan tugas, perkembangan hafalan Al-Qur'an, kehadiran, serta hubungi Wali Kelas secara langsung.",
+                studentTitle: "Login Portal Siswa",
+                studentDesc: "Masukkan Kode Akun Siswa dan Password untuk mengakses tugas & nilai.",
+                teacherTitle: "Login Portal Guru",
+                teacherDesc: "Kelola tugas mata pelajaran, soal kuis otomatis, dan input nilai siswa.",
+                tahfidzTitle: "Login Musyrif / Kelas Tahfidz",
+                tahfidzDesc: "Catat perkembangan hafalan Juz & Surat Al-Qur'an siswa.",
+                homeroomTitle: "Login Wali Kelas",
+                homeroomDesc: "Kelola kehadiran, catatan keterlambatan, kegiatan luar siswa & kotak masuk orang tua."
+            },
+            adminAccount: {
+                code: "ADM01",
+                password: "123",
+                name: "Administrator Utama"
+            },
+            classes: [
+                "Kelas 1A", "Kelas 1B", "Kelas 2A", "Kelas 2B",
+                "Kelas 3A", "Kelas 3B", "Kelas 4A", "Kelas 4B",
+                "Kelas 5A", "Kelas 5B", "Kelas 6A", "Kelas 6B"
+            ],
+            subjects: [
+                "Matematika", "Bahasa Indonesia", "Ilmu Pengetahuan Alam",
+                "Pendidikan Agama Islam", "Bahasa Inggris", "Bahasa Arab"
+            ],
+            staff: [
+                { id: "stf1", code: "GURU01", password: "123", name: "Ustadz Hendra Wijaya, S.Pd", role: "teacher", info: "Matematika & IPA", whatsapp: "6281234567801" },
+                { id: "stf2", code: "TAHFIDZ01", password: "123", name: "Ustadz Muhammad Farhan, Al-Hafidz", role: "tahfidz", info: "Koordinator Tahfidz", whatsapp: "6281234567802" },
+                { id: "stf3", code: "WALI01", password: "123", name: "Ustadzah Siti Aminah, S.Pd.I", role: "homeroom", info: "Kelas 1A", whatsapp: "6281234567803" },
+                { id: "stf4", code: "WALI02", password: "123", name: "Ustadzah Rahmawati, S.Pd", role: "homeroom", info: "Kelas 1B", whatsapp: "6281234567804" }
+            ],
+            students: [
+                { id: "stu1", code: "SISWA01", password: "123", name: "Rafka Alfarizi", className: "Kelas 1A" },
+                { id: "stu2", code: "SISWA02", password: "123", name: "Aisyah Humaira", className: "Kelas 1A" },
+                { id: "stu3", code: "SISWA03", password: "123", name: "Zayd Abdullah", className: "Kelas 1B" },
+                { id: "stu4", code: "SISWA04", password: "123", name: "Nabila Azzahra", className: "Kelas 2A" }
+            ],
+            assignments: [
+                {
+                    id: "asg1",
+                    subject: "Matematika",
+                    className: "Kelas 1A",
+                    targetStudentId: "ALL",
+                    type: "quiz",
+                    title: "Evaluasi Operasi Hitung Dasar",
+                    deadline: "2026-12-20",
+                    instructions: "Pilihlah jawaban yang paling tepat pada soal di bawah ini.",
+                    questions: [
+                        { q: "Berapakah hasil dari 15 + 27?", options: ["32", "42", "52", "41"], answer: 1 },
+                        { q: "Berapakah hasil dari 8 x 6?", options: ["42", "46", "48", "54"], answer: 2 }
+                    ]
+                },
+                {
+                    id: "asg2",
+                    subject: "Ilmu Pengetahuan Alam",
+                    className: "Kelas 1A",
+                    targetStudentId: "ALL",
+                    type: "upload",
+                    title: "Observasi Pertumbuhan Tanaman Kacang Hijau",
+                    deadline: "2026-12-18",
+                    instructions: "Unggah foto hasil pengamatan kecambah kacang hijau hari ke-5 beserta catatan singkat.",
+                    questions: []
+                }
+            ],
+            submissions: [
+                {
+                    id: "sub1",
+                    assignmentId: "asg1",
+                    studentId: "stu1",
+                    subject: "Matematika",
+                    title: "Evaluasi Operasi Hitung Dasar",
+                    status: "graded",
+                    score: 100,
+                    teacherNote: "MasyaAllah, Rafka sangat teliti dalam berhitung!",
+                    submittedData: "Kuis Otomatis (2/2 Benar)"
+                }
+            ],
+            tahfidzRecords: {
+                "stu1": {
+                    checked: ["Juz 30 (Juz 'Amma)", "QS. An-Naba'", "QS. An-Nazi'at", "QS. 'Abasa", "QS. Al-Mulk"],
+                    note: "Makhraj huruf sudah sangat baik, lanjutkan murajaah QS. Al-Qalam."
+                },
+                "stu2": {
+                    checked: ["Juz 30 (Juz 'Amma)", "QS. An-Naba'", "QS. At-Takwir"],
+                    note: "Hafalan lancar dan tartil."
+                }
+            },
+            homeroomRecords: {
+                "stu1": {
+                    hadir: 42, sakit: 1, izin: 0, alpha: 0,
+                    lateDays: ["Senin"],
+                    outsideActivity: "Mengikuti Pelatihan Olimpiade Matematika Tingkat Kecamatan",
+                    note: "Ananda aktif di kelas, hanya perlu memperhatikan ketepatan waktu di hari Senin."
+                },
+                "stu2": {
+                    hadir: 43, sakit: 0, izin: 0, alpha: 0,
+                    lateDays: [],
+                    outsideActivity: "Ekstrakurikuler Panahan & Pramuka",
+                    note: "Disiplin sangat baik dan selalu hadir tepat waktu."
+                }
+            },
+            parentMessages: [
+                {
+                    id: "msg1",
+                    studentId: "stu1",
+                    studentName: "Rafka Alfarizi",
+                    className: "Kelas 1A",
+                    senderName: "Bpk. Hendra (Ayah Rafka)",
+                    category: "Konfirmasi Keterlambatan",
+                    content: "Assalamu'alaikum Ustadzah, mohon maaf Senin kemarin Rafka terlambat 10 menit karena ban kendaraan bocor di jalan.",
+                    timestamp: "11 Des 2026, 08:15",
+                    reply: "Wa'alaikumussalam Pak, terima kasih informasinya. Sudah kami catat di jurnal kelas."
+                }
+            ]
+        };
+
+        let appState = JSON.parse(JSON.stringify(defaultState));
+        let loggedInUsers = { student: null, teacher: null, tahfidz: null, homeroom: null, admin: null };
+
+        function setSyncBadge(status, text) {
+            const badge = document.getElementById('cloud-sync-badge');
+            if (!badge) return;
+            const dotClass = status === 'online' ? 'bg-emerald-300' : (status === 'error' ? 'bg-rose-400' : 'bg-amber-300 animate-pulse');
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotClass}"></span> <span>${text}</span>`;
+        }
+
+        async function saveState() {
+            updateUnreadMessagesBadge();
+            if (!db || !currentCloudUser || !cloudDocRef || isApplyingRemoteUpdate) return;
+            try {
+                setSyncBadge('syncing', 'Menyimpan...');
+                await setDoc(cloudDocRef, {
+                    payload: JSON.stringify(appState),
+                    updatedAt: Date.now()
+                });
+                setSyncBadge('online', 'Tersinkron Online');
+            } catch (err) {
+                console.error("Gagal menyimpan ke cloud:", err);
+                setSyncBadge('error', 'Gagal Sinkron');
+                showToast("Gagal menyinkronkan data ke server cloud.", "error");
+            }
+        }
+
+        function refreshActiveViews() {
+            applySiteConfig();
+            updateUnreadMessagesBadge();
+            if (!document.getElementById('view-parent').classList.contains('hidden')) initParentView();
+            if (!document.getElementById('view-student').classList.contains('hidden') && loggedInUsers.student) renderStudentDashboard();
+            if (!document.getElementById('view-teacher').classList.contains('hidden') && loggedInUsers.teacher) renderTeacherGrading();
+            if (!document.getElementById('view-tahfidz').classList.contains('hidden') && loggedInUsers.tahfidz) renderTahfidzChecklist();
+            if (!document.getElementById('view-homeroom').classList.contains('hidden') && loggedInUsers.homeroom) {
+                renderHomeroomStudents();
+                renderHomeroomInbox();
+            }
+            if (!document.getElementById('view-admin').classList.contains('hidden') && loggedInUsers.admin) initAdminDashboard();
+        }
+
+        async function initCloudDatabase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    setSyncBadge('error', 'Mode Offline');
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentCloudUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentCloudUser = cred.user;
+                }
+
+                if (!currentCloudUser) return;
+
+                // Path wajib sesuai aturan: /artifacts/{appId}/public/data/{collectionName}/{docId}
+                cloudDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'school_portal_state', 'main_state');
+
+                onSnapshot(cloudDocRef, async (snapshot) => {
+                    if (snapshot.exists() && snapshot.data().payload) {
+                        isApplyingRemoteUpdate = true;
+                        try {
+                            const remoteData = JSON.parse(snapshot.data().payload);
+                            appState = { ...JSON.parse(JSON.stringify(defaultState)), ...remoteData };
+                            refreshActiveViews();
+                        } finally {
+                            isApplyingRemoteUpdate = false;
+                        }
+                        setSyncBadge('online', 'Online Real-Time');
+                    } else {
+                        // Inisialisasi data awal pertama kali ke cloud
+                        await setDoc(cloudDocRef, {
+                            payload: JSON.stringify(appState),
+                            updatedAt: Date.now()
+                        });
+                        setSyncBadge('online', 'Online Real-Time');
+                    }
+                }, (error) => {
+                    console.error("Firestore listener error:", error);
+                    setSyncBadge('error', 'Koneksi Terputus');
+                });
+            } catch (err) {
+                console.error("Init cloud error:", err);
+                setSyncBadge('error', 'Mode Lokal');
+            }
+        }
+
+        function resetDemoData() {
+            showModal("Reset Data Sistem", "Apakah Anda yakin ingin mengembalikan seluruh data online ke pengaturan awal?", [
+                { text: "Batal", class: "bg-slate-200 text-slate-800", action: closeModal },
+                {
+                    text: "Ya, Reset Data",
+                    class: "bg-rose-600 text-white",
+                    action: async () => {
+                        appState = JSON.parse(JSON.stringify(defaultState));
+                        await saveState();
+                        closeModal();
+                        refreshActiveViews();
+                        showToast("Seluruh data berhasil direset ke awal.");
+                    }
+                }
+            ]);
+        }
+
+        /* ============================================================================
+           2. HELPER UI (TOAST, MODAL, NAVIGASI, TEMA)
+           ============================================================================ */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+            const toast = document.createElement('div');
+            toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium pointer-events-auto animate-fade`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function showModal(title, bodyHTML, buttons = []) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-body').innerHTML = bodyHTML;
+            const footer = document.getElementById('modal-footer');
+            footer.innerHTML = '';
+            buttons.forEach(btn => {
+                const b = document.createElement('button');
+                b.className = `${btn.class} px-4 py-2 rounded-xl text-sm font-bold transition`;
+                b.innerText = btn.text;
+                b.onclick = btn.action;
+                footer.appendChild(b);
+            });
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function applySiteConfig() {
+            const cfg = appState.siteConfig;
+            document.getElementById('header-school-name').innerText = cfg.schoolName;
+            document.getElementById('footer-school-name').innerText = cfg.schoolName;
+            document.getElementById('header-school-tagline').innerText = cfg.tagline;
+            document.getElementById('header-announcement').innerText = cfg.announcement;
+
+            document.getElementById('parent-banner-title').innerText = cfg.parentTitle;
+            document.getElementById('parent-banner-desc').innerText = cfg.parentDesc;
+            document.getElementById('student-login-title').innerText = cfg.studentTitle;
+            document.getElementById('student-login-desc').innerText = cfg.studentDesc;
+            document.getElementById('teacher-login-title').innerText = cfg.teacherTitle;
+            document.getElementById('teacher-login-desc').innerText = cfg.teacherDesc;
+            document.getElementById('tahfidz-login-title').innerText = cfg.tahfidzTitle;
+            document.getElementById('tahfidz-login-desc').innerText = cfg.tahfidzDesc;
+            document.getElementById('homeroom-login-title').innerText = cfg.homeroomTitle;
+            document.getElementById('homeroom-login-desc').innerText = cfg.homeroomDesc;
+
+            // Hint akun admin di box login
+            document.getElementById('hint-admin-code').innerText = appState.adminAccount.code;
+            document.getElementById('hint-admin-pass').innerText = appState.adminAccount.password;
+
+            // Terapkan warna tema header
+            const header = document.getElementById('main-header');
+            const themeMap = {
+                emerald: 'bg-emerald-700',
+                blue: 'bg-blue-700',
+                indigo: 'bg-indigo-700',
+                teal: 'bg-teal-700',
+                slate: 'bg-slate-800'
+            };
+            header.className = `${themeMap[cfg.themeColor] || 'bg-emerald-700'} text-white shadow-lg sticky top-0 z-40 transition-colors duration-300`;
+        }
+
+        function switchView(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.id === 'nav-admin') return;
+                btn.classList.remove('bg-white', 'text-emerald-800', 'shadow-sm');
+                btn.classList.add('bg-white/10', 'text-white');
+            });
+
+            const activeBtn = document.getElementById(`nav-${viewName}`);
+            if (activeBtn && viewName !== 'admin') {
+                activeBtn.classList.remove('bg-white/10', 'text-white');
+                activeBtn.classList.add('bg-white', 'text-emerald-800', 'shadow-sm');
+            }
+
+            if (viewName === 'parent') initParentView();
+            if (viewName === 'student' && loggedInUsers.student) renderStudentDashboard();
+            if (viewName === 'teacher' && loggedInUsers.teacher) initTeacherDashboard();
+            if (viewName === 'tahfidz' && loggedInUsers.tahfidz) initTahfidzDashboard();
+            if (viewName === 'homeroom' && loggedInUsers.homeroom) initHomeroomDashboard();
+            if (viewName === 'admin' && loggedInUsers.admin) initAdminDashboard();
+        }
+
+        /* ============================================================================
+           3. SISTEM LOGIN MULTI-PERAN
+           ============================================================================ */
+        function handleRoleLogin(e, role) {
+            e.preventDefault();
+            const code = document.getElementById(`login-${role}-code`).value.trim().toUpperCase();
+            const pass = document.getElementById(`login-${role}-pass`).value.trim();
+
+            if (role === 'admin') {
+                if (code === appState.adminAccount.code.toUpperCase() && pass === appState.adminAccount.password) {
+                    loggedInUsers.admin = appState.adminAccount;
+                    document.getElementById('admin-login-box').classList.add('hidden');
+                    document.getElementById('admin-dashboard').classList.remove('hidden');
+                    initAdminDashboard();
+                    showToast("Berhasil masuk ke Panel Administrator.");
+                } else {
+                    showToast("Kode Akun atau Password Admin salah!", "error");
+                }
+                return;
+            }
+
+            if (role === 'student') {
+                const stu = appState.students.find(s => s.code.toUpperCase() === code && s.password === pass);
+                if (stu) {
+                    loggedInUsers.student = stu;
+                    document.getElementById('student-login-box').classList.add('hidden');
+                    document.getElementById('student-dashboard').classList.remove('hidden');
+                    initStudentDashboard();
+                    showToast(`Selamat datang, ${stu.name}!`);
+                } else {
+                    showToast("Kode Siswa atau Password tidak cocok!", "error");
+                }
+                return;
+            }
+
+            // Staff: teacher, tahfidz, homeroom
+            const staffMember = appState.staff.find(st => st.code.toUpperCase() === code && st.password === pass && st.role === role);
+            if (staffMember) {
+                loggedInUsers[role] = staffMember;
+                document.getElementById(`${role}-login-box`).classList.add('hidden');
+                document.getElementById(`${role}-dashboard`).classList.remove('hidden');
+                if (role === 'teacher') initTeacherDashboard();
+                if (role === 'tahfidz') initTahfidzDashboard();
+                if (role === 'homeroom') initHomeroomDashboard();
+                showToast(`Berhasil login sebagai ${staffMember.name}`);
+            } else {
+                showToast("Kode Akun atau Password tidak sesuai untuk peran ini!", "error");
+            }
+        }
+
+        function logoutRole(role) {
+            loggedInUsers[role] = null;
+            document.getElementById(`${role}-dashboard`).classList.add('hidden');
+            document.getElementById(`${role}-login-box`).classList.remove('hidden');
+            document.getElementById(`login-${role}-pass`).value = '';
+            showToast("Anda telah keluar dari sesi.", "info");
+        }
+
+        /* ============================================================================
+           4. LAMAN ORANG TUA (NILAI, TAHFIDZ, WALI KELAS, CONTACT CENTER)
+           ============================================================================ */
+        function initParentView() {
+            const classSel = document.getElementById('parent-class-select');
+            const prevClass = classSel.value;
+            classSel.innerHTML = appState.classes.map(c => `<option value="${c}">${c}</option>`).join('');
+            if (prevClass && appState.classes.includes(prevClass)) classSel.value = prevClass;
+
+            const subjSel = document.getElementById('parent-subject-filter');
+            subjSel.innerHTML = `<option value="ALL">Semua Mata Pelajaran</option>` +
+                appState.subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+
+            onParentClassChange();
+        }
+
+        function onParentClassChange() {
+            const selectedClass = document.getElementById('parent-class-select').value;
+            const stuSel = document.getElementById('parent-student-select');
+            const studentsInClass = appState.students.filter(s => s.className === selectedClass);
+
+            if (studentsInClass.length === 0) {
+                stuSel.innerHTML = `<option value="">(Belum ada siswa di kelas ini)</option>`;
+            } else {
+                stuSel.innerHTML = studentsInClass.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+            }
+            renderParentDashboard();
+        }
+
+        function switchParentTab(tabName) {
+            document.querySelectorAll('.parent-tab').forEach(t => {
+                t.classList.remove('tab-active', 'text-emerald-700');
+                t.classList.add('text-slate-600');
+            });
+            const active = document.getElementById(`ptab-${tabName}`);
+            active.classList.add('tab-active', 'text-emerald-700');
+            active.classList.remove('text-slate-600');
+
+            ['akademik', 'tahfidz', 'walikelas', 'contact'].forEach(c => {
+                document.getElementById(`pcontent-${c}`).classList.add('hidden');
+            });
+            document.getElementById(`pcontent-${tabName}`).classList.remove('hidden');
+        }
+
+        function renderParentDashboard() {
+            const studentId = document.getElementById('parent-student-select').value;
+            const subjectFilter = document.getElementById('parent-subject-filter').value;
+            const student = appState.students.find(s => s.id === studentId);
+
+            const summaryEl = document.getElementById('parent-student-summary');
+            const pendingEl = document.getElementById('parent-pending-tasks');
+            const gradesTbody = document.getElementById('parent-grades-tbody');
+
+            if (!student) {
+                summaryEl.innerHTML = `<div class="col-span-4 bg-white p-6 rounded-2xl border border-slate-200 text-center text-slate-500">Silakan pilih rombel yang memiliki data siswa.</div>`;
+                pendingEl.innerHTML = '';
+                gradesTbody.innerHTML = '';
+                return;
+            }
+
+            // Hitung metrik anak
+            const studentSubs = appState.submissions.filter(sub => sub.studentId === student.id && sub.status === 'graded');
+            const avgScore = studentSubs.length ? Math.round(studentSubs.reduce((a, b) => a + Number(b.score), 0) / studentSubs.length) : 0;
+
+            const classTasks = appState.assignments.filter(a => a.className === student.className && (a.targetStudentId === 'ALL' || a.targetStudentId === student.id));
+            const pendingTasks = classTasks.filter(t => !appState.submissions.some(sub => sub.assignmentId === t.id && sub.studentId === student.id));
+
+            const tahfidzData = appState.tahfidzRecords[student.id] || { checked: [], note: "Belum ada catatan tahfidz." };
+            const hrData = appState.homeroomRecords[student.id] || { hadir: 0, sakit: 0, izin: 0, alpha: 0, lateDays: [], outsideActivity: "-", note: "-" };
+
+            summaryEl.innerHTML = `
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold"><i class="fa-solid fa-star"></i></div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">Rata-Rata Nilai</p>
+                        <p class="text-xl font-extrabold text-slate-800">${avgScore || '-'}</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl font-bold"><i class="fa-solid fa-hourglass-half"></i></div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">Tugas Belum Selesai</p>
+                        <p class="text-xl font-extrabold text-rose-600">${pendingTasks.length} Tugas</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-xl font-bold"><i class="fa-solid fa-book-quran"></i></div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">Capaian Tahfidz</p>
+                        <p class="text-xl font-extrabold text-teal-700">${tahfidzData.checked.length} Juz/Surat</p>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl font-bold"><i class="fa-solid fa-calendar-check"></i></div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">Kehadiran / Terlambat</p>
+                        <p class="text-sm font-extrabold text-slate-800">${hrData.hadir} Hadir • ${hrData.lateDays.length}x Terlambat</p>
+                    </div>
+                </div>
+            `;
+
+            // 1. Render Tugas Belum Dikerjakan
+            const filteredPending = subjectFilter === 'ALL' ? pendingTasks : pendingTasks.filter(t => t.subject === subjectFilter);
+            if (filteredPending.length === 0) {
+                pendingEl.innerHTML = `<div class="col-span-2 bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-xl text-sm flex items-center gap-2"><i class="fa-solid fa-circle-check"></i> Alhamdulillah, tidak ada tanggungan tugas yang belum dikerjakan.</div>`;
+            } else {
+                pendingEl.innerHTML = filteredPending.map(t => `
+                    <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-4 flex flex-col justify-between gap-2">
+                        <div>
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-xs font-bold bg-rose-600 text-white px-2.5 py-0.5 rounded-full">${t.subject}</span>
+                                <span class="text-xs font-bold text-rose-700"><i class="fa-regular fa-calendar"></i> Deadline: ${t.deadline}</span>
+                            </div>
+                            <h5 class="font-bold text-slate-800 mt-2">${t.title}</h5>
+                            <p class="text-xs text-slate-600 mt-1">${t.instructions}</p>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // 2. Render Nilai Akademik
+            const filteredGrades = subjectFilter === 'ALL' ? studentSubs : studentSubs.filter(g => g.subject === subjectFilter);
+            if (filteredGrades.length === 0) {
+                gradesTbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data nilai untuk filter mata pelajaran ini.</td></tr>`;
+            } else {
+                gradesTbody.innerHTML = filteredGrades.map(g => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-3 font-semibold text-slate-800">${g.subject}</td>
+                        <td class="p-3 text-slate-600">${g.title}</td>
+                        <td class="p-3 text-center"><span class="inline-block px-3 py-1 rounded-full font-extrabold text-xs ${g.score >= 75 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${g.score}</span></td>
+                        <td class="p-3 text-slate-600 italic">"${g.teacherNote || '-'}"</td>
+                    </tr>
+                `).join('');
+            }
+
+            // 3. Render Tahfidz di Laman Orang Tua
+            document.getElementById('parent-tahfidz-container').innerHTML = `
+                <div class="bg-teal-50/70 border border-teal-200 rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <div>
+                            <h3 class="font-bold text-lg text-teal-900">Perkembangan Hafalan Al-Qur'an: ${student.name}</h3>
+                            <p class="text-xs text-teal-700">Daftar Juz & Surat yang telah disetorkan dan lulus verifikasi Musyrif Tahfidz.</p>
+                        </div>
+                        <span class="bg-teal-600 text-white text-xs font-bold px-3 py-1.5 rounded-full">Total Lulus: ${tahfidzData.checked.length} Target</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                        ${QURAN_ITEMS.map(item => {
+                            const done = tahfidzData.checked.includes(item);
+                            return `
+                                <div class="p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${done ? 'bg-white border-teal-400 text-teal-900 shadow-sm' : 'bg-slate-100/70 border-slate-200 text-slate-400'}">
+                                    <i class="fa-solid ${done ? 'fa-circle-check text-teal-600 text-base' : 'fa-circle text-slate-300'}"></i>
+                                    <span>${item}</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-teal-200">
+                        <span class="text-xs font-bold uppercase text-teal-700 block mb-1">Catatan Musyrif Tahfidz:</span>
+                        <p class="text-sm text-slate-700">${tahfidzData.note || 'Belum ada catatan tambahan.'}</p>
+                    </div>
+                </div>
+            `;
+
+            // 4. Render Laporan Wali Kelas di Laman Orang Tua
+            document.getElementById('parent-homeroom-container').innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-5 space-y-4">
+                        <h3 class="font-bold text-base text-amber-900 flex items-center gap-2"><i class="fa-solid fa-calendar-days"></i> Rekap Kehadiran & Kedisiplinan</h3>
+                        <div class="grid grid-cols-4 gap-2 text-center">
+                            <div class="bg-white p-3 rounded-xl border border-emerald-200">
+                                <div class="text-lg font-extrabold text-emerald-700">${hrData.hadir}</div>
+                                <div class="text-[11px] text-slate-500 font-bold">Hadir</div>
+                            </div>
+                            <div class="bg-white p-3 rounded-xl border border-sky-200">
+                                <div class="text-lg font-extrabold text-sky-700">${hrData.sakit}</div>
+                                <div class="text-[11px] text-slate-500 font-bold">Sakit</div>
+                            </div>
+                            <div class="bg-white p-3 rounded-xl border border-amber-200">
+                                <div class="text-lg font-extrabold text-amber-700">${hrData.izin}</div>
+                                <div class="text-[11px] text-slate-500 font-bold">Izin</div>
+                            </div>
+                            <div class="bg-white p-3 rounded-xl border border-rose-200">
+                                <div class="text-lg font-extrabold text-rose-700">${hrData.alpha}</div>
+                                <div class="text-[11px] text-slate-500 font-bold">Alpha</div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-xl border border-amber-200">
+                            <span class="text-xs font-bold text-rose-700 block mb-1">Catatan Hari Keterlambatan:</span>
+                            ${hrData.lateDays.length > 0
+                                ? `<div class="flex flex-wrap gap-1.5">${hrData.lateDays.map(d => `<span class="bg-rose-100 text-rose-800 text-xs font-bold px-2.5 py-1 rounded-lg">${d}</span>`).join('')}</div>`
+                                : `<span class="text-xs text-emerald-700 font-semibold"><i class="fa-solid fa-check"></i> Tidak ada catatan keterlambatan.</span>`
+                            }
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+                        <h3 class="font-bold text-base text-slate-800 flex items-center gap-2"><i class="fa-solid fa-person-running text-amber-600"></i> Aktivitas Luar Kelas & Catatan Wali</h3>
+                        <div class="bg-white p-3.5 rounded-xl border border-slate-200">
+                            <span class="text-xs font-bold text-slate-500 uppercase block mb-1">Kegiatan yang Sedang Diikuti di Luar Kelas:</span>
+                            <p class="text-sm font-semibold text-slate-800">${hrData.outsideActivity || 'Tidak ada kegiatan luar khusus.'}</p>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-xl border border-slate-200">
+                            <span class="text-xs font-bold text-slate-500 uppercase block mb-1">Catatan Pembinaan Wali Kelas:</span>
+                            <p class="text-sm text-slate-700 italic">"${hrData.note || 'Ananda mengikuti pembelajaran dengan baik.'}"</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 5. Render Contact Center (WhatsApp Guru/Wali Kelas & Form Pesan)
+            renderParentContactCenter(student);
+        }
+
+        function renderParentContactCenter(student) {
+            const waList = document.getElementById('parent-whatsapp-list');
+            // Tampilkan Wali Kelas yang sesuai rombel + guru mapel & tahfidz
+            const relevantStaff = appState.staff.filter(st => st.role !== 'homeroom' || st.info === student.className);
+            const displayStaff = relevantStaff.length > 0 ? relevantStaff : appState.staff;
+
+            waList.innerHTML = displayStaff.map(st => {
+                const roleLabel = st.role === 'homeroom' ? 'Wali Kelas' : (st.role === 'tahfidz' ? 'Musyrif Tahfidz' : 'Guru Mapel');
+                const waNumber = (st.whatsapp || '').replace(/[^0-9]/g, '');
+                const waText = encodeURIComponent(`Assalamu'alaikum ${st.name}, saya orang tua dari ${student.name} (${student.className}).`);
+                return `
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 shadow-sm">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${roleLabel} • ${st.info}</span>
+                            <h4 class="font-bold text-sm text-slate-800 mt-1">${st.name}</h4>
+                            <p class="text-xs text-slate-500"><i class="fa-brands fa-whatsapp text-emerald-600"></i> +${waNumber}</p>
+                        </div>
+                        <a href="https://wa.me/${waNumber}?text=${waText}" target="_blank" rel="noopener" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shrink-0 shadow-sm">
+                            <i class="fa-brands fa-whatsapp text-base"></i> Chat WA
+                        </a>
+                    </div>
+                `;
+            }).join('');
+
+            // Set tujuan wali kelas pada form
+            const homeroomTeacher = appState.staff.find(st => st.role === 'homeroom' && st.info === student.className);
+            document.getElementById('msg-target-homeroom').value = homeroomTeacher
+                ? `${homeroomTeacher.name} (Wali ${student.className})`
+                : `Wali Kelas ${student.className}`;
+
+            // Render riwayat pesan untuk anak ini
+            const msgs = appState.parentMessages.filter(m => m.studentId === student.id);
+            const sentBox = document.getElementById('parent-sent-messages');
+            if (msgs.length === 0) {
+                sentBox.innerHTML = `<p class="text-xs text-slate-400 italic">Belum ada pesan yang dikirim untuk ${student.name}.</p>`;
+            } else {
+                sentBox.innerHTML = msgs.slice().reverse().map(m => `
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                        <div class="flex justify-between font-bold text-slate-700">
+                            <span>${m.category}</span>
+                            <span class="text-slate-400 font-normal">${m.timestamp}</span>
+                        </div>
+                        <p class="text-slate-600">${m.content}</p>
+                        ${m.reply ? `<div class="bg-emerald-50 text-emerald-900 p-2 rounded-lg border border-emerald-200"><strong>Balasan Wali Kelas:</strong> ${m.reply}</div>` : `<span class="inline-block text-[10px] text-amber-600 font-semibold">Menunggu balasan Wali Kelas...</span>`}
+                    </div>
+                `).join('');
+            }
+        }
+
+        function sendParentMessage(e) {
+            e.preventDefault();
+            const studentId = document.getElementById('parent-student-select').value;
+            const student = appState.students.find(s => s.id === studentId);
+            if (!student) return showToast("Pilih nama siswa terlebih dahulu.", "error");
+
+            const now = new Date();
+            const timestamp = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' +
+                now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+            const newMsg = {
+                id: 'msg_' + Date.now(),
+                studentId: student.id,
+                studentName: student.name,
+                className: student.className,
+                senderName: document.getElementById('msg-sender-name').value.trim(),
+                category: document.getElementById('msg-category').value,
+                content: document.getElementById('msg-content').value.trim(),
+                timestamp,
+                reply: ""
+            };
+
+            appState.parentMessages.push(newMsg);
+            saveState();
+            document.getElementById('msg-content').value = '';
+            renderParentContactCenter(student);
+            showToast("Pesan berhasil dikirim dan langsung masuk ke Laman Wali Kelas!");
+        }
+
+        function updateUnreadMessagesBadge() {
+            const unreadCount = appState.parentMessages.filter(m => !m.reply).length;
+            const badge = document.getElementById('nav-msg-badge');
+            const inboxCount = document.getElementById('homeroom-inbox-count');
+            if (unreadCount > 0) {
+                badge.innerText = unreadCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+            if (inboxCount) inboxCount.innerText = appState.parentMessages.length;
+        }
+
+        /* ============================================================================
+           5. LAMAN SISWA (MENGERJAKAN KUIS OTOMATIS & UPLOAD TUGAS)
+           ============================================================================ */
+        function initStudentDashboard() {
+            const stu = loggedInUsers.student;
+            document.getElementById('student-class-badge').innerText = stu.className;
+            document.getElementById('student-welcome-name').innerText = `Assalamu'alaikum, ${stu.name}`;
+
+            const subjSel = document.getElementById('student-subject-filter');
+            subjSel.innerHTML = `<option value="ALL">Semua Mata Pelajaran</option>` +
+                appState.subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+
+            renderStudentDashboard();
+        }
+
+        function renderStudentDashboard() {
+            const stu = loggedInUsers.student;
+            const filter = document.getElementById('student-subject-filter').value;
+            let tasks = appState.assignments.filter(a => a.className === stu.className && (a.targetStudentId === 'ALL' || a.targetStudentId === stu.id));
+            if (filter !== 'ALL') tasks = tasks.filter(t => t.subject === filter);
+
+            const grid = document.getElementById('student-tasks-grid');
+            if (tasks.length === 0) {
+                grid.innerHTML = `<div class="col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-slate-500">Belum ada tugas untuk mata pelajaran ini.</div>`;
+                return;
+            }
+
+            grid.innerHTML = tasks.map(t => {
+                const sub = appState.submissions.find(s => s.assignmentId === t.id && s.studentId === stu.id);
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-xs font-bold bg-sky-100 text-sky-800 px-3 py-1 rounded-full">${t.subject}</span>
+                                <span class="text-xs font-semibold text-slate-500"><i class="fa-regular fa-clock"></i> Deadline: ${t.deadline}</span>
+                            </div>
+                            <h3 class="font-bold text-lg text-slate-800 mt-2">${t.title}</h3>
+                            <p class="text-xs text-slate-600 mt-1">${t.instructions}</p>
+                        </div>
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                            ${sub ? `
+                                <div>
+                                    <span class="text-xs font-bold px-2.5 py-1 rounded-lg ${sub.status === 'graded' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                        ${sub.status === 'graded' ? `Nilai: ${sub.score}` : 'Menunggu Koreksi Guru'}
+                                    </span>
+                                </div>
+                            ` : `<span class="text-xs font-bold text-rose-600">Belum Dikerjakan</span>`}
+
+                            <button onclick="openStudentTaskModal('${t.id}')" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm">
+                                ${sub ? 'Lihat / Kerjakan Ulang' : 'Kerjakan Sekarang'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openStudentTaskModal(assignmentId) {
+            const task = appState.assignments.find(a => a.id === assignmentId);
+            const stu = loggedInUsers.student;
+
+            if (task.type === 'quiz') {
+                const qHTML = task.questions.map((q, idx) => `
+                    <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 mb-3">
+                        <p class="font-bold text-slate-800">${idx + 1}. ${q.q}</p>
+                        <div class="space-y-1.5">
+                            ${q.options.map((opt, oIdx) => `
+                                <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-sky-50">
+                                    <input type="radio" name="quiz_q_${idx}" value="${oIdx}" class="text-sky-600">
+                                    <span>${opt}</span>
+                                </label>
+                            `).join('')}
+                        </div>
+                    </div>
+                `).join('');
+
+                showModal(`Kuis: ${task.title}`, `<form id="student-quiz-form">${qHTML}</form>`, [
+                    { text: "Batal", class: "bg-slate-200 text-slate-700", action: closeModal },
+                    {
+                        text: "Kumpulkan & Lihat Nilai",
+                        class: "bg-sky-600 text-white",
+                        action: () => {
+                            let correct = 0;
+                            task.questions.forEach((q, idx) => {
+                                const chosen = document.querySelector(`input[name="quiz_q_${idx}"]:checked`);
+                                if (chosen && Number(chosen.value) === q.answer) correct++;
+                            });
+                            const score = task.questions.length ? Math.round((correct / task.questions.length) * 100) : 100;
+
+                            saveStudentSubmission(task, stu, 'graded', score, `Nilai otomatis kuis (${correct}/${task.questions.length} benar).`, `Kuis Otomatis (${correct}/${task.questions.length})`);
+                            closeModal();
+                            renderStudentDashboard();
+                            showToast(`Kuis selesai! Nilai Anda: ${score}`);
+                        }
+                    }
+                ]);
+            } else {
+                showModal(`Upload Tugas: ${task.title}`, `
+                    <div class="space-y-3">
+                        <p class="text-xs text-slate-600">${task.instructions}</p>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Foto / File Hasil Tugas</label>
+                            <input type="file" id="stu-upload-file" accept="image/*,.pdf,.doc,.docx" class="w-full border border-slate-300 rounded-xl p-2 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Catatan / Jawaban Teks Siswa</label>
+                            <textarea id="stu-upload-note" rows="3" placeholder="Tuliskan penjelasan hasil tugas Anda..." class="w-full border border-slate-300 rounded-xl p-2.5 text-sm"></textarea>
+                        </div>
+                    </div>
+                `, [
+                    { text: "Batal", class: "bg-slate-200 text-slate-700", action: closeModal },
+                    {
+                        text: "Kirim Tugas",
+                        class: "bg-sky-600 text-white",
+                        action: () => {
+                            const fileInput = document.getElementById('stu-upload-file');
+                            const note = document.getElementById('stu-upload-note').value.trim();
+                            const fileName = fileInput.files[0] ? fileInput.files[0].name : "Lampiran Teks";
+                            saveStudentSubmission(task, stu, 'submitted', null, "", `File: ${fileName} | Catatan: ${note}`);
+                            closeModal();
+                            renderStudentDashboard();
+                            showToast("Tugas berhasil diunggah! Menunggu penilaian guru.");
+                        }
+                    }
+                ]);
+            }
+        }
+
+        function saveStudentSubmission(task, stu, status, score, teacherNote, submittedData) {
+            const idx = appState.submissions.findIndex(s => s.assignmentId === task.id && s.studentId === stu.id);
+            const record = {
+                id: idx >= 0 ? appState.submissions[idx].id : 'sub_' + Date.now(),
+                assignmentId: task.id,
+                studentId: stu.id,
+                subject: task.subject,
+                title: task.title,
+                status,
+                score,
+                teacherNote,
+                submittedData
+            };
+            if (idx >= 0) appState.submissions[idx] = record;
+            else appState.submissions.push(record);
+            saveState();
+        }
+
+        /* ============================================================================
+           6. LAMAN GURU (BUAT TUGAS, PENILAIAN, EKSPOR/IMPORT EXCEL)
+           ============================================================================ */
+        function initTeacherDashboard() {
+            const teacher = loggedInUsers.teacher;
+            document.getElementById('teacher-welcome-name').innerText = `Selamat Datang, ${teacher.name}`;
+
+            const subjOptions = appState.subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+            const classOptions = appState.classes.map(c => `<option value="${c}">${c}</option>`).join('');
+
+            document.getElementById('task-subject').innerHTML = subjOptions;
+            document.getElementById('task-class').innerHTML = classOptions;
+            document.getElementById('grade-filter-class').innerHTML = `<option value="ALL">Semua Kelas</option>` + classOptions;
+            document.getElementById('grade-filter-subject').innerHTML = `<option value="ALL">Semua Mapel</option>` + subjOptions;
+            document.getElementById('teacher-excel-class').innerHTML = classOptions;
+            document.getElementById('teacher-excel-subject').innerHTML = subjOptions;
+
+            populateTaskTargetStudents();
+            if (document.getElementById('quiz-questions-container').children.length === 0) {
+                addQuizQuestionField();
+            }
+            renderTeacherGrading();
+        }
+
+        function switchTeacherTab(tab) {
+            document.querySelectorAll('.teacher-tab').forEach(t => {
+                t.classList.remove('tab-active', 'text-indigo-700');
+                t.classList.add('text-slate-600');
+            });
+            document.getElementById(`ttab-${tab}`).classList.add('tab-active', 'text-indigo-700');
+            ['create', 'grade', 'excel'].forEach(c => document.getElementById(`tcontent-${c}`).classList.add('hidden'));
+            document.getElementById(`tcontent-${tab}`).classList.remove('hidden');
+            if (tab === 'grade') renderTeacherGrading();
+        }
+
+        function populateTaskTargetStudents() {
+            const cls = document.getElementById('task-class').value;
+            const stus = appState.students.filter(s => s.className === cls);
+            document.getElementById('task-student-target').innerHTML =
+                `<option value="ALL">Seluruh Siswa di ${cls}</option>` +
+                stus.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+        }
+
+        function toggleQuizBuilder() {
+            const type = document.getElementById('task-type').value;
+            document.getElementById('quiz-builder-area').classList.toggle('hidden', type !== 'quiz');
+        }
+
+        function addQuizQuestionField() {
+            const container = document.getElementById('quiz-questions-container');
+            const idx = container.children.length + 1;
+            const div = document.createElement('div');
+            div.className = "quiz-item bg-white p-3.5 rounded-xl border border-indigo-200 space-y-2";
+            div.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-indigo-800">Pertanyaan #${idx}</span>
+                    <button type="button" onclick="this.closest('.quiz-item').remove()" class="text-rose-500 text-xs hover:underline">Hapus</button>
+                </div>
+                <input type="text" class="q-text w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs" placeholder="Tulis pertanyaan..." required>
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" class="q-opt0 border border-slate-300 rounded-lg px-2.5 py-1 text-xs" placeholder="Opsi A" required>
+                    <input type="text" class="q-opt1 border border-slate-300 rounded-lg px-2.5 py-1 text-xs" placeholder="Opsi B" required>
+                    <input type="text" class="q-opt2 border border-slate-300 rounded-lg px-2.5 py-1 text-xs" placeholder="Opsi C" required>
+                    <input type="text" class="q-opt3 border border-slate-300 rounded-lg px-2.5 py-1 text-xs" placeholder="Opsi D" required>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="font-bold text-slate-600">Kunci Jawaban:</span>
+                    <select class="q-ans border border-slate-300 rounded-lg px-2 py-1 bg-white">
+                        <option value="0">Opsi A</option>
+                        <option value="1">Opsi B</option>
+                        <option value="2">Opsi C</option>
+                        <option value="3">Opsi D</option>
+                    </select>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+
+        function createAssignment(e) {
+            e.preventDefault();
+            const type = document.getElementById('task-type').value;
+            const questions = [];
+            if (type === 'quiz') {
+                document.querySelectorAll('.quiz-item').forEach(item => {
+                    questions.push({
+                        q: item.querySelector('.q-text').value,
+                        options: [
+                            item.querySelector('.q-opt0').value,
+                            item.querySelector('.q-opt1').value,
+                            item.querySelector('.q-opt2').value,
+                            item.querySelector('.q-opt3').value
+                        ],
+                        answer: Number(item.querySelector('.q-ans').value)
+                    });
+                });
+            }
+
+            appState.assignments.push({
+                id: 'asg_' + Date.now(),
+                subject: document.getElementById('task-subject').value,
+                className: document.getElementById('task-class').value,
+                targetStudentId: document.getElementById('task-student-target').value,
+                type,
+                title: document.getElementById('task-title').value,
+                deadline: document.getElementById('task-deadline').value,
+                instructions: document.getElementById('task-instructions').value,
+                questions
+            });
+
+            saveState();
+            e.target.reset();
+            showToast("Tugas baru berhasil diterbitkan!");
+        }
+
+        function renderTeacherGrading() {
+            const clsFilter = document.getElementById('grade-filter-class').value;
+            const subjFilter = document.getElementById('grade-filter-subject').value;
+            const list = document.getElementById('teacher-grading-list');
+
+            let subs = appState.submissions.map(sub => {
+                const stu = appState.students.find(s => s.id === sub.studentId);
+                return { ...sub, studentName: stu ? stu.name : 'Siswa', className: stu ? stu.className : '-' };
+            });
+
+            if (clsFilter !== 'ALL') subs = subs.filter(s => s.className === clsFilter);
+            if (subjFilter !== 'ALL') subs = subs.filter(s => s.subject === subjFilter);
+
+            if (subs.length === 0) {
+                list.innerHTML = `<div class="p-6 text-center text-slate-400 border border-dashed border-slate-300 rounded-xl">Belum ada kiriman tugas untuk filter ini.</div>`;
+                return;
+            }
+
+            list.innerHTML = subs.map(s => `
+                <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold bg-indigo-100 text-indigo-800 px-2.5 py-0.5 rounded-full">${s.className}</span>
+                            <span class="text-xs font-bold text-slate-500">${s.subject}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-800">${s.studentName} — ${s.title}</h4>
+                        <p class="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100">${s.submittedData}</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                        <input type="number" id="score-${s.id}" value="${s.score ?? ''}" min="0" max="100" placeholder="Nilai (0-100)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm w-28 font-bold">
+                        <input type="text" id="note-${s.id}" value="${s.teacherNote || ''}" placeholder="Catatan untuk orang tua..." class="border border-slate-300 rounded-xl px-3 py-2 text-sm min-w-[200px]">
+                        <button onclick="saveGrade('${s.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow">Simpan Nilai</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function saveGrade(subId) {
+            const sub = appState.submissions.find(s => s.id === subId);
+            if (!sub) return;
+            sub.score = Number(document.getElementById(`score-${subId}`).value);
+            sub.teacherNote = document.getElementById(`note-${subId}`).value;
+            sub.status = 'graded';
+            saveState();
+            showToast("Nilai & catatan tersimpan dan terhubung ke Laman Orang Tua!");
+        }
+
+        // Ekspor & Impor Excel Nilai (Guru)
+        function exportTeacherExcel() {
+            const cls = document.getElementById('teacher-excel-class').value;
+            const subj = document.getElementById('teacher-excel-subject').value;
+            const title = document.getElementById('teacher-excel-title').value || 'Penilaian';
+            generateGradesExcelFile(cls, subj, title);
+        }
+
+        function importTeacherExcel(e) {
+            const cls = document.getElementById('teacher-excel-class').value;
+            const subj = document.getElementById('teacher-excel-subject').value;
+            const title = document.getElementById('teacher-excel-title').value || 'Penilaian Excel';
+            processGradesExcelUpload(e, cls, subj, title);
+        }
+
+        function generateGradesExcelFile(className, subject, title) {
+            const stus = appState.students.filter(s => s.className === className);
+            const rows = stus.map(s => {
+                const existing = appState.submissions.find(sub => sub.studentId === s.id && sub.subject === subject && sub.title === title);
+                return {
+                    "Kode_Siswa": s.code,
+                    "Nama_Siswa": s.name,
+                    "Rombel": s.className,
+                    "Mata_Pelajaran": subject,
+                    "Judul_Penilaian": title,
+                    "Nilai": existing ? existing.score : "",
+                    "Catatan_Guru": existing ? existing.teacherNote : ""
+                };
+            });
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Input_Nilai");
+            XLSX.writeFile(wb, `Template_Nilai_${className}_${subject}.xlsx`);
+            showToast("Template Excel nilai berhasil diunduh.");
+        }
+
+        function processGradesExcelUpload(event, fallbackClass, fallbackSubject, fallbackTitle) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const json = XLSX.utils.sheet_to_json(sheet);
+                    let updated = 0;
+
+                    json.forEach(row => {
+                        const code = String(row.Kode_Siswa || '').trim().toUpperCase();
+                        const stu = appState.students.find(s => s.code.toUpperCase() === code);
+                        if (stu && row.Nilai !== undefined && row.Nilai !== '') {
+                            const subj = row.Mata_Pelajaran || fallbackSubject;
+                            const title = row.Judul_Penilaian || fallbackTitle;
+                            const score = Number(row.Nilai);
+                            const note = row.Catatan_Guru || '';
+
+                            const existing = appState.submissions.find(sub => sub.studentId === stu.id && sub.subject === subj && sub.title === title);
+                            if (existing) {
+                                existing.score = score;
+                                existing.teacherNote = note;
+                                existing.status = 'graded';
+                            } else {
+                                appState.submissions.push({
+                                    id: 'sub_xl_' + Date.now() + Math.random(),
+                                    assignmentId: 'excel_import',
+                                    studentId: stu.id,
+                                    subject: subj,
+                                    title: title,
+                                    status: 'graded',
+                                    score: score,
+                                    teacherNote: note,
+                                    submittedData: 'Input Nilai via Excel'
+                                });
+                            }
+                            updated++;
+                        }
+                    });
+                    saveState();
+                    showToast(`Berhasil mengimpor ${updated} nilai siswa dari Excel!`);
+                } catch (err) {
+                    showToast("Gagal membaca file Excel. Pastikan format kolom sesuai template.", "error");
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        /* ============================================================================
+           7. LAMAN KELAS TAHFIDZ (CEKLIS JUZ/SURAT & EXCEL)
+           ============================================================================ */
+        function initTahfidzDashboard() {
+            const clsSel = document.getElementById('tahfidz-class-select');
+            clsSel.innerHTML = appState.classes.map(c => `<option value="${c}">${c}</option>`).join('');
+            onTahfidzClassChange();
+        }
+
+        function onTahfidzClassChange() {
+            const cls = document.getElementById('tahfidz-class-select').value;
+            const stus = appState.students.filter(s => s.className === cls);
+            const stuSel = document.getElementById('tahfidz-student-select');
+            stuSel.innerHTML = stus.length
+                ? stus.map(s => `<option value="${s.id}">${s.name}</option>`).join('')
+                : `<option value="">(Tidak ada siswa)</option>`;
+            renderTahfidzChecklist();
+        }
+
+        function renderTahfidzChecklist() {
+            const stuId = document.getElementById('tahfidz-student-select').value;
+            const card = document.getElementById('tahfidz-checklist-card');
+            const stu = appState.students.find(s => s.id === stuId);
+
+            if (!stu) {
+                card.innerHTML = `<p class="text-sm text-slate-500">Pilih rombel yang memiliki data siswa.</p>`;
+                return;
+            }
+
+            const rec = appState.tahfidzRecords[stu.id] || { checked: [], note: "" };
+
+            card.innerHTML = `
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-100 pb-4">
+                    <div>
+                        <h3 class="font-extrabold text-lg text-slate-800">${stu.name} (${stu.className})</h3>
+                        <p class="text-xs text-slate-500">Centang Juz atau Surat Al-Qur'an yang telah disetorkan dan lulus ujian hafalan.</p>
+                    </div>
+                    <span class="bg-teal-100 text-teal-800 font-bold text-xs px-3 py-1.5 rounded-full">Tercapai: ${rec.checked.length} / ${QURAN_ITEMS.length}</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                    ${QURAN_ITEMS.map(item => {
+                        const isChecked = rec.checked.includes(item);
+                        return `
+                            <label class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${isChecked ? 'bg-teal-50 border-teal-400 text-teal-900 font-semibold' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">
+                                <input type="checkbox" class="tahfidz-chk w-4 h-4 accent-teal-600 rounded" value="${item}" ${isChecked ? 'checked' : ''}>
+                                <span class="text-xs">${item}</span>
+                            </label>
+                        `;
+                    }).join('')}
+                </div>
+
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-700">Catatan Tajwid, Kelancaran & Target Murajaah Berikutnya</label>
+                    <textarea id="tahfidz-note-input" rows="2" class="w-full border border-slate-300 rounded-xl p-3 text-sm">${rec.note || ''}</textarea>
+                </div>
+
+                <div class="flex justify-end">
+                    <button onclick="saveTahfidzRecord('${stu.id}')" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-6 py-2.5 rounded-xl shadow flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i> Simpan Capaian Tahfidz
+                    </button>
+                </div>
+            `;
+        }
+
+        function saveTahfidzRecord(studentId) {
+            const checked = Array.from(document.querySelectorAll('.tahfidz-chk:checked')).map(el => el.value);
+            const note = document.getElementById('tahfidz-note-input').value.trim();
+            appState.tahfidzRecords[studentId] = { checked, note };
+            saveState();
+            renderTahfidzChecklist();
+            showToast("Capaian Tahfidz berhasil disimpan & terhubung ke Laman Orang Tua!");
+        }
+
+        function exportTahfidzExcel() {
+            const cls = document.getElementById('tahfidz-class-select').value;
+            const stus = appState.students.filter(s => s.className === cls);
+            const rows = stus.map(s => {
+                const rec = appState.tahfidzRecords[s.id] || { checked: [], note: "" };
+                return {
+                    "Kode_Siswa": s.code,
+                    "Nama_Siswa": s.name,
+                    "Rombel": s.className,
+                    "Daftar_Hafalan_Lulus_Pisah_Koma": rec.checked.join(", "),
+                    "Catatan_Musyrif": rec.note
+                };
+            });
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Tahfidz");
+            XLSX.writeFile(wb, `Capaian_Tahfidz_${cls}.xlsx`);
+            showToast("File Excel Tahfidz berhasil diunduh.");
+        }
+
+        function importTahfidzExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+                    let count = 0;
+                    json.forEach(row => {
+                        const code = String(row.Kode_Siswa || '').trim().toUpperCase();
+                        const stu = appState.students.find(s => s.code.toUpperCase() === code);
+                        if (stu) {
+                            const rawList = String(row.Daftar_Hafalan_Lulus_Pisah_Koma || '').split(',').map(x => x.trim()).filter(Boolean);
+                            appState.tahfidzRecords[stu.id] = {
+                                checked: rawList,
+                                note: String(row.Catatan_Musyrif || '')
+                            };
+                            count++;
+                        }
+                    });
+                    saveState();
+                    renderTahfidzChecklist();
+                    showToast(`Berhasil memperbarui data Tahfidz untuk ${count} siswa!`);
+                } catch (err) {
+                    showToast("Format file Excel Tahfidz tidak valid.", "error");
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        /* ============================================================================
+           8. LAMAN WALI KELAS (KEHADIRAN, TERLAMBAT, KEGIATAN & KOTAK MASUK)
+           ============================================================================ */
+        function initHomeroomDashboard() {
+            const wk = loggedInUsers.homeroom;
+            document.getElementById('homeroom-welcome-name').innerText = `Assalamu'alaikum, ${wk.name}`;
+            document.getElementById('homeroom-class-badge').innerText = `Wali Kelas (${wk.info})`;
+
+            const clsSel = document.getElementById('homeroom-class-select');
+            clsSel.innerHTML = appState.classes.map(c => `<option value="${c}">${c}</option>`).join('');
+            if (appState.classes.includes(wk.info)) clsSel.value = wk.info;
+
+            renderHomeroomStudents();
+            renderHomeroomInbox();
+        }
+
+        function switchHomeroomTab(tab) {
+            document.querySelectorAll('.homeroom-tab').forEach(t => {
+                t.classList.remove('tab-active', 'text-amber-700');
+                t.classList.add('text-slate-600');
+            });
+            document.getElementById(`htab-${tab}`).classList.add('tab-active', 'text-amber-700');
+            ['students', 'inbox'].forEach(c => document.getElementById(`hcontent-${c}`).classList.add('hidden'));
+            document.getElementById(`hcontent-${tab}`).classList.remove('hidden');
+            if (tab === 'inbox') renderHomeroomInbox();
+        }
+
+        function renderHomeroomStudents() {
+            const cls = document.getElementById('homeroom-class-select').value;
+            const stus = appState.students.filter(s => s.className === cls);
+            const container = document.getElementById('homeroom-students-list');
+
+            if (stus.length === 0) {
+                container.innerHTML = `<div class="col-span-2 p-6 text-center text-slate-400 border border-dashed rounded-xl">Belum ada siswa terdaftar di ${cls}.</div>`;
+                return;
+            }
+
+            container.innerHTML = stus.map(s => {
+                const hr = appState.homeroomRecords[s.id] || { hadir: 0, sakit: 0, izin: 0, alpha: 0, lateDays: [], outsideActivity: "", note: "" };
+                return `
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <h4 class="font-extrabold text-base text-slate-800">${s.name}</h4>
+                            <span class="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">${s.className}</span>
+                        </div>
+
+                        <div class="grid grid-cols-4 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-emerald-700 uppercase">Hadir</label>
+                                <input type="number" id="hr-hadir-${s.id}" value="${hr.hadir}" min="0" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-sky-700 uppercase">Sakit</label>
+                                <input type="number" id="hr-sakit-${s.id}" value="${hr.sakit}" min="0" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-amber-700 uppercase">Izin</label>
+                                <input type="number" id="hr-izin-${s.id}" value="${hr.izin}" min="0" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-rose-700 uppercase">Alpha</label>
+                                <input type="number" id="hr-alpha-${s.id}" value="${hr.alpha}" min="0" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Keterangan Terlambat pada Hari:</label>
+                            <div class="flex flex-wrap gap-2">
+                                ${DAYS_OF_WEEK.map(day => `
+                                    <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer ${hr.lateDays.includes(day) ? 'bg-rose-50 border-rose-300 text-rose-800 font-bold' : 'bg-slate-50 border-slate-200 text-slate-600'}">
+                                        <input type="checkbox" class="hr-late-${s.id} accent-rose-600" value="${day}" ${hr.lateDays.includes(day) ? 'checked' : ''}>
+                                        <span>${day}</span>
+                                    </label>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Kegiatan yang Sedang Diikuti di Luar Kelas</label>
+                            <input type="text" id="hr-activity-${s.id}" value="${hr.outsideActivity || ''}" placeholder="Contoh: Lomba Cerdas Cermat / Ekskul Pramuka" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Wali Kelas untuk Orang Tua</label>
+                            <input type="text" id="hr-note-${s.id}" value="${hr.note || ''}" placeholder="Catatan perkembangan sikap & kedisiplinan..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                        </div>
+
+                        <button onclick="saveHomeroomStudent('${s.id}')" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2 rounded-xl text-xs shadow-sm transition">
+                            Simpan & Hubungkan ke Orang Tua
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function saveHomeroomStudent(stuId) {
+            const lateDays = Array.from(document.querySelectorAll(`.hr-late-${stuId}:checked`)).map(el => el.value);
+            appState.homeroomRecords[stuId] = {
+                hadir: Number(document.getElementById(`hr-hadir-${stuId}`).value),
+                sakit: Number(document.getElementById(`hr-sakit-${stuId}`).value),
+                izin: Number(document.getElementById(`hr-izin-${stuId}`).value),
+                alpha: Number(document.getElementById(`hr-alpha-${stuId}`).value),
+                lateDays,
+                outsideActivity: document.getElementById(`hr-activity-${stuId}`).value.trim(),
+                note: document.getElementById(`hr-note-${stuId}`).value.trim()
+            };
+            saveState();
+            renderHomeroomStudents();
+            showToast("Data Wali Kelas tersimpan dan langsung tampil di Laman Orang Tua!");
+        }
+
+        function renderHomeroomInbox() {
+            const list = document.getElementById('homeroom-messages-list');
+            const msgs = appState.parentMessages.slice().reverse();
+            updateUnreadMessagesBadge();
+
+            if (msgs.length === 0) {
+                list.innerHTML = `<div class="p-6 text-center text-slate-400 border border-dashed rounded-xl">Belum ada pesan masuk dari Orang Tua.</div>`;
+                return;
+            }
+
+            list.innerHTML = msgs.map(m => `
+                <div class="bg-white border ${m.reply ? 'border-slate-200' : 'border-amber-400 ring-2 ring-amber-100'} rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-wrap justify-between items-start gap-2">
+                        <div>
+                            <span class="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">${m.className} • ${m.studentName}</span>
+                            <span class="text-xs font-bold text-rose-700 ml-1">[${m.category}]</span>
+                            <h4 class="font-bold text-sm text-slate-800 mt-1">Dari: ${m.senderName}</h4>
+                        </div>
+                        <span class="text-xs text-slate-400">${m.timestamp}</span>
+                    </div>
+                    <p class="text-sm text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-100">${m.content}</p>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="reply-input-${m.id}" value="${m.reply || ''}" placeholder="Tulis balasan langsung untuk Orang Tua..." class="flex-grow border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                        <button onclick="replyParentMessage('${m.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs shrink-0">
+                            ${m.reply ? 'Perbarui Balasan' : 'Kirim Balasan'}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function replyParentMessage(msgId) {
+            const msg = appState.parentMessages.find(m => m.id === msgId);
+            if (!msg) return;
+            msg.reply = document.getElementById(`reply-input-${msgId}`).value.trim();
+            saveState();
+            renderHomeroomInbox();
+            showToast("Balasan pesan terkirim ke Laman Orang Tua!");
+        }
+
+        /* ============================================================================
+           9. PANEL ADMIN (KONTROL PENUH + EXCEL DATA SISWA + WA GURU + AKUN)
+           ============================================================================ */
+        function initAdminDashboard() {
+            const cfg = appState.siteConfig;
+            document.getElementById('cfg-school-name').value = cfg.schoolName;
+            document.getElementById('cfg-school-tagline').value = cfg.tagline;
+            document.getElementById('cfg-theme-color').value = cfg.themeColor;
+            document.getElementById('cfg-announcement').value = cfg.announcement;
+
+            document.getElementById('cfg-parent-title').value = cfg.parentTitle;
+            document.getElementById('cfg-parent-desc').value = cfg.parentDesc;
+            document.getElementById('cfg-student-title').value = cfg.studentTitle;
+            document.getElementById('cfg-student-desc').value = cfg.studentDesc;
+            document.getElementById('cfg-teacher-title').value = cfg.teacherTitle;
+            document.getElementById('cfg-teacher-desc').value = cfg.teacherDesc;
+            document.getElementById('cfg-tahfidz-title').value = cfg.tahfidzTitle;
+            document.getElementById('cfg-tahfidz-desc').value = cfg.tahfidzDesc;
+            document.getElementById('cfg-homeroom-title').value = cfg.homeroomTitle;
+            document.getElementById('cfg-homeroom-desc').value = cfg.homeroomDesc;
+
+            // Populate dropdowns Admin
+            const classOpts = appState.classes.map(c => `<option value="${c}">${c}</option>`).join('');
+            const subjOpts = appState.subjects.map(s => `<option value="${s}">${s}</option>`).join('');
+
+            document.getElementById('new-stu-class').innerHTML = classOpts;
+            document.getElementById('admin-stu-class-filter').innerHTML = `<option value="ALL">Semua 12 Rombel</option>` + classOpts;
+            document.getElementById('admin-excel-class').innerHTML = classOpts;
+            document.getElementById('admin-excel-subject').innerHTML = subjOpts;
+
+            // Isi form ubah akun admin
+            document.getElementById('admin-new-code').value = appState.adminAccount.code;
+            document.getElementById('admin-new-pass').value = appState.adminAccount.password;
+            document.getElementById('admin-confirm-pass').value = appState.adminAccount.password;
+
+            renderAdminStudents();
+            renderAdminStaff();
+            renderAdminSubjectsAndClasses();
+        }
+
+        function switchAdminTab(tab) {
+            document.querySelectorAll('.admin-tab').forEach(t => {
+                t.classList.remove('tab-active', 'text-slate-900');
+                t.classList.add('text-slate-600');
+            });
+            document.getElementById(`atab-${tab}`).classList.add('tab-active', 'text-slate-900');
+            ['site', 'students', 'staff', 'subjects', 'excelgrades', 'security'].forEach(c => {
+                document.getElementById(`acontent-${c}`).classList.add('hidden');
+            });
+            document.getElementById(`acontent-${tab}`).classList.remove('hidden');
+        }
+
+        function saveSiteSettings(e) {
+            e.preventDefault();
+            appState.siteConfig = {
+                schoolName: document.getElementById('cfg-school-name').value.trim(),
+                tagline: document.getElementById('cfg-school-tagline').value.trim(),
+                themeColor: document.getElementById('cfg-theme-color').value,
+                announcement: document.getElementById('cfg-announcement').value.trim(),
+                parentTitle: document.getElementById('cfg-parent-title').value.trim(),
+                parentDesc: document.getElementById('cfg-parent-desc').value.trim(),
+                studentTitle: document.getElementById('cfg-student-title').value.trim(),
+                studentDesc: document.getElementById('cfg-student-desc').value.trim(),
+                teacherTitle: document.getElementById('cfg-teacher-title').value.trim(),
+                teacherDesc: document.getElementById('cfg-teacher-desc').value.trim(),
+                tahfidzTitle: document.getElementById('cfg-tahfidz-title').value.trim(),
+                tahfidzDesc: document.getElementById('cfg-tahfidz-desc').value.trim(),
+                homeroomTitle: document.getElementById('cfg-homeroom-title').value.trim(),
+                homeroomDesc: document.getElementById('cfg-homeroom-desc').value.trim()
+            };
+            saveState();
+            applySiteConfig();
+            showToast("Seluruh tampilan & teks laman berhasil diperbarui!");
+        }
+
+        // --- MANAJEMEN DATA SISWA & EXCEL DI ADMIN ---
+        function renderAdminStudents() {
+            const filter = document.getElementById('admin-stu-class-filter').value;
+            const list = filter === 'ALL' ? appState.students : appState.students.filter(s => s.className === filter);
+            document.getElementById('admin-stu-total-badge').innerText = `Total: ${list.length} Siswa`;
+
+            const tbody = document.getElementById('admin-students-tbody');
+            tbody.innerHTML = list.map(s => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-mono font-bold text-xs text-slate-700">${s.code}</td>
+                    <td class="p-3 font-semibold text-slate-800">${s.name}</td>
+                    <td class="p-3"><span class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-lg">${s.className}</span></td>
+                    <td class="p-3 font-mono text-xs text-slate-500">${s.password}</td>
+                    <td class="p-3 text-right">
+                        <button onclick="deleteStudent('${s.id}')" class="text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg text-xs font-bold"><i class="fa-solid fa-trash"></i> Hapus</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function addStudentManual(e) {
+            e.preventDefault();
+            const code = document.getElementById('new-stu-code').value.trim().toUpperCase();
+            if (appState.students.some(s => s.code.toUpperCase() === code)) {
+                return showToast("Kode Akun Siswa sudah digunakan!", "error");
+            }
+            appState.students.push({
+                id: 'stu_' + Date.now(),
+                name: document.getElementById('new-stu-name').value.trim(),
+                className: document.getElementById('new-stu-class').value,
+                code,
+                password: document.getElementById('new-stu-pass').value.trim()
+            });
+            saveState();
+            e.target.reset();
+            document.getElementById('new-stu-pass').value = '123';
+            renderAdminStudents();
+            showToast("Data siswa baru berhasil ditambahkan.");
+        }
+
+        function deleteStudent(id) {
+            appState.students = appState.students.filter(s => s.id !== id);
+            saveState();
+            renderAdminStudents();
+            showToast("Siswa dihapus dari database.", "info");
+        }
+
+        function exportStudentsExcel() {
+            const rows = appState.students.map(s => ({
+                "Kode_Akun": s.code,
+                "Password": s.password,
+                "Nama_Siswa": s.name,
+                "Rombel": s.className
+            }));
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Data_Siswa");
+            XLSX.writeFile(wb, "Database_Siswa_EduPortal.xlsx");
+            showToast("File Excel Data Siswa berhasil diekspor!");
+        }
+
+        function importStudentsExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                    const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+                    let added = 0, updated = 0;
+
+                    json.forEach((row, idx) => {
+                        const code = String(row.Kode_Akun || '').trim().toUpperCase();
+                        const name = String(row.Nama_Siswa || '').trim();
+                        const className = String(row.Rombel || appState.classes[0]).trim();
+                        const password = String(row.Password || '123').trim();
+
+                        if (code && name) {
+                            const existing = appState.students.find(s => s.code.toUpperCase() === code);
+                            if (existing) {
+                                existing.name = name;
+                                existing.className = appState.classes.includes(className) ? className : existing.className;
+                                existing.password = password;
+                                updated++;
+                            } else {
+                                appState.students.push({
+                                    id: 'stu_xl_' + Date.now() + '_' + idx,
+                                    code,
+                                    password,
+                                    name,
+                                    className: appState.classes.includes(className) ? className : appState.classes[0]
+                                });
+                                added++;
+                            }
+                        }
+                    });
+
+                    saveState();
+                    renderAdminStudents();
+                    showToast(`Upload Excel berhasil: ${added} siswa baru ditambahkan, ${updated} diperbarui!`);
+                } catch (err) {
+                    showToast("Gagal memproses file Excel Data Siswa.", "error");
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // --- MANAJEMEN GURU, WALI KELAS & UPDATE NOMOR WHATSAPP ---
+        function renderAdminStaff() {
+            const tbody = document.getElementById('admin-staff-tbody');
+            tbody.innerHTML = appState.staff.map(st => {
+                const roleBadge = st.role === 'homeroom'
+                    ? '<span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2 py-0.5 rounded">Wali Kelas</span>'
+                    : (st.role === 'tahfidz'
+                        ? '<span class="bg-teal-100 text-teal-800 text-[11px] font-bold px-2 py-0.5 rounded">Tahfidz</span>'
+                        : '<span class="bg-indigo-100 text-indigo-800 text-[11px] font-bold px-2 py-0.5 rounded">Guru Mapel</span>');
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-3 font-mono text-xs">
+                            <div class="font-bold text-slate-800">${st.code}</div>
+                            <div class="text-slate-400">Pass: ${st.password}</div>
+                        </td>
+                        <td class="p-3 font-semibold text-slate-800">${st.name}</td>
+                        <td class="p-3">${roleBadge} <span class="text-xs text-slate-600 block mt-0.5">${st.info}</span></td>
+                        <td class="p-3">
+                            <div class="flex items-center gap-1.5">
+                                <input type="text" id="staff-wa-${st.id}" value="${st.whatsapp || ''}" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono w-36 bg-white">
+                                <button onclick="updateStaffWhatsapp('${st.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg" title="Simpan No WA">
+                                    <i class="fa-solid fa-check"></i> Update WA
+                                </button>
+                            </div>
+                        </td>
+                        <td class="p-3 text-right">
+                            <button onclick="deleteStaff('${st.id}')" class="text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg text-xs font-bold"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateStaffWhatsapp(staffId) {
+            const st = appState.staff.find(s => s.id === staffId);
+            if (!st) return;
+            st.whatsapp = document.getElementById(`staff-wa-${staffId}`).value.trim();
+            saveState();
+            showToast(`Nomor WhatsApp ${st.name} berhasil diperbarui!`);
+        }
+
+        function addStaffAccount(e) {
+            e.preventDefault();
+            const code = document.getElementById('new-staff-code').value.trim().toUpperCase();
+            if (appState.staff.some(s => s.code.toUpperCase() === code)) {
+                return showToast("Kode Akun sudah dipakai!", "error");
+            }
+            appState.staff.push({
+                id: 'stf_' + Date.now(),
+                name: document.getElementById('new-staff-name').value.trim(),
+                role: document.getElementById('new-staff-role').value,
+                info: document.getElementById('new-staff-info').value.trim(),
+                whatsapp: document.getElementById('new-staff-wa').value.trim(),
+                code,
+                password: "123"
+            });
+            saveState();
+            e.target.reset();
+            renderAdminStaff();
+            showToast("Akun guru & nomor WhatsApp berhasil ditambahkan.");
+        }
+
+        function deleteStaff(id) {
+            appState.staff = appState.staff.filter(s => s.id !== id);
+            saveState();
+            renderAdminStaff();
+            showToast("Data pendidik dihapus.", "info");
+        }
+
+        // --- MATA PELAJARAN & 12 ROMBEL ---
+        function renderAdminSubjectsAndClasses() {
+            document.getElementById('admin-subjects-list').innerHTML = appState.subjects.map((subj, i) => `
+                <div class="flex justify-between items-center bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    <span class="font-semibold text-slate-800">${subj}</span>
+                    <button onclick="deleteSubject(${i})" class="text-rose-600 hover:underline text-xs font-bold">Hapus</button>
+                </div>
+            `).join('');
+
+            document.getElementById('admin-classes-list').innerHTML = appState.classes.map((cls, i) => `
+                <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+                    <span class="text-xs font-bold text-slate-400 w-6 text-center">${i + 1}.</span>
+                    <input type="text" value="${cls}" onchange="renameClass(${i}, this.value)" class="w-full border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold bg-white">
+                </div>
+            `).join('');
+        }
+
+        function addSubject(e) {
+            e.preventDefault();
+            const val = document.getElementById('new-subject-name').value.trim();
+            if (val && !appState.subjects.includes(val)) {
+                appState.subjects.push(val);
+                saveState();
+                e.target.reset();
+                renderAdminSubjectsAndClasses();
+                showToast("Mata pelajaran ditambahkan.");
+            }
+        }
+
+        function deleteSubject(idx) {
+            appState.subjects.splice(idx, 1);
+            saveState();
+            renderAdminSubjectsAndClasses();
+            showToast("Mata pelajaran dihapus.", "info");
+        }
+
+        function renameClass(idx, newName) {
+            const oldName = appState.classes[idx];
+            const clean = newName.trim();
+            if (!clean || oldName === clean) return;
+            appState.classes[idx] = clean;
+            // Sinkronkan nama rombel pada siswa & staf
+            appState.students.forEach(s => { if (s.className === oldName) s.className = clean; });
+            appState.staff.forEach(st => { if (st.info === oldName) st.info = clean; });
+            saveState();
+            showToast(`Rombel diubah menjadi ${clean}`);
+        }
+
+        // --- EKSPOR/IMPOR NILAI EXCEL DI ADMIN ---
+        function exportAdminGradesExcel() {
+            const cls = document.getElementById('admin-excel-class').value;
+            const subj = document.getElementById('admin-excel-subject').value;
+            const title = document.getElementById('admin-excel-title').value || 'Rekap Nilai';
+            generateGradesExcelFile(cls, subj, title);
+        }
+
+        function importAdminGradesExcel(e) {
+            const cls = document.getElementById('admin-excel-class').value;
+            const subj = document.getElementById('admin-excel-subject').value;
+            const title = document.getElementById('admin-excel-title').value || 'Rekap Nilai';
+            processGradesExcelUpload(e, cls, subj, title);
+        }
+
+        // --- PENGATURAN UBAH AKUN & PASSWORD ADMIN ---
+        function updateAdminCredentials(e) {
+            e.preventDefault();
+            const newCode = document.getElementById('admin-new-code').value.trim().toUpperCase();
+            const newPass = document.getElementById('admin-new-pass').value.trim();
+            const confirmPass = document.getElementById('admin-confirm-pass').value.trim();
+
+            if (!newCode || !newPass) {
+                return showToast("Kode akun dan password tidak boleh kosong!", "error");
+            }
+            if (newPass !== confirmPass) {
+                return showToast("Konfirmasi password baru tidak cocok!", "error");
+            }
+
+            appState.adminAccount.code = newCode;
+            appState.adminAccount.password = newPass;
+            loggedInUsers.admin = appState.adminAccount;
+            saveState();
+            applySiteConfig();
+            showToast(`Akun Admin berhasil diubah! Kode: ${newCode}`);
+        }
+
+        /* ============================================================================
+           10. INISIALISASI SAAT HALAMAN DIMUAT & EKSPOS FUNGSI KE WINDOW
+           ============================================================================ */
+        Object.assign(window, {
+            switchView, handleRoleLogin, logoutRole, onParentClassChange, switchParentTab,
+            renderParentDashboard, sendParentMessage, renderStudentDashboard, openStudentTaskModal,
+            switchTeacherTab, populateTaskTargetStudents, toggleQuizBuilder, addQuizQuestionField,
+            createAssignment, renderTeacherGrading, saveGrade, exportTeacherExcel, importTeacherExcel,
+            onTahfidzClassChange, renderTahfidzChecklist, saveTahfidzRecord, exportTahfidzExcel,
+            importTahfidzExcel, switchHomeroomTab, renderHomeroomStudents, saveHomeroomStudent,
+            replyParentMessage, switchAdminTab, saveSiteSettings, renderAdminStudents, addStudentManual,
+            deleteStudent, exportStudentsExcel, importStudentsExcel, updateStaffWhatsapp, addStaffAccount,
+            deleteStaff, addSubject, deleteSubject, renameClass, exportAdminGradesExcel,
+            importAdminGradesExcel, updateAdminCredentials, resetDemoData, closeModal
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            applySiteConfig();
+            updateUnreadMessagesBadge();
+            initParentView();
+            initCloudDatabase();
+        });
+    </script>
+</body>
+</html>
